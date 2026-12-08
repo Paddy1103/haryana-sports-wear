@@ -59,6 +59,10 @@ export default function Hero({ onExploreCatalog, onOpenCustomizer, onOpenStores 
                 <span className="text-slate-500">•</span>
                 <span className="text-emerald-400">FITNESS & TRAINING</span>
               </p>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs sm:text-sm font-bold text-amber-200 tracking-wide">
+                <ShieldCheck className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                <span>Our Word — Quality Is Our Motto</span>
+              </div>
             </div>
 
             {/* Base Location & Description */}

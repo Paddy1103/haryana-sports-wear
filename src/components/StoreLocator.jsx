@@ -24,7 +24,7 @@ export default function StoreLocator() {
     : STORES.filter(s => s.city === selectedCity);
 
   return (
-    <section id="stores-section" className="py-16 border-t border-brand-border/40 scroll-mt-24">
+    <section id="stores-section" className="py-16 border-t border-brand-border/40 scroll-mt-32">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Section Header */}

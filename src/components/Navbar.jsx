@@ -108,98 +108,39 @@ export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomiz
       {/* 2. MAIN STICKY NAVBAR */}
       <header className="sticky top-0 z-40 w-full bg-brand-dark/95 backdrop-blur-md border-b border-brand-border/60 transition-all">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 sm:h-20 gap-2 sm:gap-4">
+          <div className="flex items-center justify-between h-16 sm:h-[72px] gap-2 sm:gap-4">
             
             {/* Logo Area */}
             <div 
               onClick={() => onNavigate('home')} 
-              className="flex items-center gap-2 sm:gap-3 cursor-pointer group flex-shrink-1 min-w-0 select-none py-1"
+              className="flex items-center gap-2 sm:gap-3 cursor-pointer group flex-shrink-0 select-none py-1"
             >
-              <div className="relative w-9 h-9 sm:w-11 sm:h-11 md:w-12 md:h-12 rounded-full overflow-hidden border-2 border-amber-400/80 shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform duration-300 flex-shrink-0 bg-slate-900">
+              <div className="relative w-8 h-8 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-amber-400/80 shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform duration-300 flex-shrink-0 bg-slate-900">
                 <img src="/logo.jpg" alt="Haryana Sports Wear Logo" className="w-full h-full object-cover" />
               </div>
-              <div className="flex flex-col min-w-0">
+              <div className="flex flex-col">
                 <div className="flex items-center gap-1">
-                  <span className="font-display text-base sm:text-xl md:text-2xl font-bold tracking-tight text-white uppercase group-hover:text-brand-gold transition-colors whitespace-nowrap">
+                  <span className="font-display text-sm sm:text-xl md:text-2xl font-bold tracking-tight text-white uppercase group-hover:text-brand-gold transition-colors whitespace-nowrap">
                     HARYANA
                   </span>
-                  <span className="font-display text-base sm:text-xl md:text-2xl font-bold tracking-tight text-amber-400 uppercase whitespace-nowrap">
+                  <span className="font-display text-sm sm:text-xl md:text-2xl font-bold tracking-tight text-amber-400 uppercase whitespace-nowrap">
                     SPORTS WEAR
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 -mt-0.5 sm:-mt-1">
-                  <span className="text-[8px] sm:text-[9px] tracking-wider text-emerald-400 font-extrabold uppercase truncate">
+                <div className="flex items-center gap-1.5 -mt-0.5">
+                  <span className="text-[8px] sm:text-[9px] tracking-wider text-emerald-400 font-extrabold uppercase whitespace-nowrap">
                     DEFENCE UNIFORMS
                   </span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping flex-shrink-0 hidden xs:inline-block" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping flex-shrink-0 hidden sm:inline-block" />
                 </div>
               </div>
             </div>
-
-            {/* Desktop Navigation Links (Visible on 1024px and up) */}
-            <nav className="hidden lg:flex items-center gap-1 xl:gap-2">
-              <button
-                onClick={() => onNavigate('catalog')}
-                className={`px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
-                  activeSection === 'catalog' 
-                    ? 'text-brand-gold bg-brand-surface' 
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/40'
-                }`}
-              >
-                All Products
-              </button>
-
-              <button
-                onClick={() => onNavigate('airforce')}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/40 transition-colors flex items-center gap-1"
-              >
-                <span>Air Force Apparel</span>
-              </button>
-
-              <button
-                onClick={() => onNavigate('army')}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/40 transition-colors flex items-center gap-1"
-              >
-                <span>Army Uniforms & PT</span>
-              </button>
-
-              <button
-                onClick={() => onNavigate('navy')}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/40 transition-colors flex items-center gap-1"
-              >
-                <span>Navy Apparel</span>
-              </button>
-
-              {/* Customizer */}
-              <button
-                onClick={onOpenJerseyCustomizer}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-amber-300 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition-all flex items-center gap-1.5 group"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-400 group-hover:rotate-12 transition-transform" />
-                <span>Custom Jerseys</span>
-              </button>
-
-              <button
-                onClick={() => onNavigate('heritage')}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/40 transition-colors"
-              >
-                About Us
-              </button>
-
-              <button
-                onClick={() => onNavigate('stores')}
-                className="px-3 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/40 transition-colors flex items-center gap-1"
-              >
-                <MapPin className="w-3.5 h-3.5 text-brand-orange" />
-                <span>Store Locations</span>
-              </button>
-            </nav>
 
             {/* Right Side Actions: Adaptive for Mobile, Tablet, and Desktop */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 md:gap-3 flex-shrink-0">
               
               {/* Desktop / Tablet Live Search Input */}
-              <div ref={searchRef} className="relative hidden sm:block w-36 md:w-48 lg:w-52 xl:w-64">
+              <div ref={searchRef} className="relative hidden sm:block w-44 md:w-60 lg:w-72 xl:w-80">
                 <div className="relative flex items-center">
                   <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 absolute left-3 text-slate-400 pointer-events-none" />
                   <input
@@ -393,6 +334,73 @@ export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomiz
           </div>
         </div>
 
+        {/* Desktop Secondary Navigation Strip (Clean single-line links, zero logo overlap) */}
+        <div className="hidden lg:block border-t border-brand-border/50 bg-brand-surface/70">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center justify-between gap-4">
+            <nav className="flex items-center gap-1 xl:gap-2 overflow-x-auto scrollbar-none">
+              <button
+                onClick={() => onNavigate('catalog')}
+                className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold whitespace-nowrap transition-colors ${
+                  activeSection === 'catalog' 
+                    ? 'text-brand-gold bg-brand-dark border border-amber-500/30' 
+                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                }`}
+              >
+                All Products
+              </button>
+
+              <button
+                onClick={() => onNavigate('airforce')}
+                className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 whitespace-nowrap transition-colors"
+              >
+                Air Force Apparel
+              </button>
+
+              <button
+                onClick={() => onNavigate('army')}
+                className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 whitespace-nowrap transition-colors"
+              >
+                Army Uniforms & PT
+              </button>
+
+              <button
+                onClick={() => onNavigate('navy')}
+                className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 whitespace-nowrap transition-colors"
+              >
+                Navy Apparel
+              </button>
+
+              <button
+                onClick={onOpenJerseyCustomizer}
+                className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-amber-300 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 whitespace-nowrap transition-all flex items-center gap-1.5 group"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-400 group-hover:rotate-12 transition-transform" />
+                <span>Custom Jerseys</span>
+              </button>
+
+              <button
+                onClick={() => onNavigate('heritage')}
+                className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 whitespace-nowrap transition-colors"
+              >
+                About Us
+              </button>
+
+              <button
+                onClick={() => onNavigate('stores')}
+                className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 whitespace-nowrap transition-colors flex items-center gap-1"
+              >
+                <MapPin className="w-3.5 h-3.5 text-brand-orange" />
+                <span>Store Locations</span>
+              </button>
+            </nav>
+
+            <div className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-[11px] font-bold text-amber-300 whitespace-nowrap flex-shrink-0">
+              <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+              <span>Our Word — Quality Is Our Motto</span>
+            </div>
+          </div>
+        </div>
+
         {/* 3. MOBILE INSTANT SEARCH SLIDE-DOWN (Active when search icon tapped on mobile) */}
         {isMobileSearchOpen && (
           <div className="sm:hidden bg-brand-surface/95 backdrop-blur-md border-b border-brand-border px-3 py-2.5 animate-fadeIn">
@@ -460,6 +468,10 @@ export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomiz
             
             {/* Store Location & Contact strip */}
             <div className="p-2.5 bg-brand-dark rounded-xl border border-brand-border text-xs text-slate-300 space-y-1">
+              <p className="flex items-center gap-1.5 text-emerald-400 font-bold text-[11px]">
+                <ShieldCheck className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+                <span>Our Word — Quality Is Our Motto</span>
+              </p>
               <p className="flex items-center gap-1.5 text-amber-300 font-bold">
                 <MapPin className="w-3.5 h-3.5 text-brand-orange flex-shrink-0" />
                 <span className="truncate">Near Halwara Airforce Station, Ludhiana (141106)</span>

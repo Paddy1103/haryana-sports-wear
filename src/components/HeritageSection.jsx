@@ -17,7 +17,7 @@ import { TESTIMONIALS } from '../data/products';
 
 export default function HeritageSection() {
   return (
-    <section id="heritage-section" className="py-20 border-t border-brand-border/40 relative overflow-hidden">
+    <section id="heritage-section" className="py-20 border-t border-brand-border/40 relative overflow-hidden scroll-mt-32">
       
       {/* Ambient Military Glows */}
       <div className="absolute top-1/2 left-0 w-96 h-96 bg-amber-600/10 blur-[140px] rounded-full pointer-events-none" />

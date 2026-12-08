@@ -98,6 +98,9 @@ export default function Footer({ onNavigate, onOpenCustomizer }) {
                 <p className="text-[9px] tracking-widest text-emerald-400 font-extrabold uppercase">
                   DEFENCE UNIFORMS • ARMY • AIR FORCE • NAVY
                 </p>
+                <p className="text-[11px] text-amber-300 font-semibold italic mt-0.5">
+                  Our Word — Quality Is Our Motto
+                </p>
               </div>
             </div>
 
