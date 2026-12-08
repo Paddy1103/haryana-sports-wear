@@ -1,0 +1,937 @@
+import React, { useState, useRef } from 'react';
+import { 
+  X, 
+  Plus, 
+  Edit3, 
+  Trash2, 
+  Video, 
+  Image as ImageIcon, 
+  Package, 
+  RotateCcw, 
+  Check, 
+  ExternalLink, 
+  MessageSquare, 
+  ShoppingBag,
+  Sparkles,
+  Phone,
+  Mail,
+  MapPin,
+  Clock,
+  ShieldCheck,
+  Percent,
+  Upload,
+  FileVideo,
+  FileImage,
+  RefreshCw
+} from 'lucide-react';
+import { useCart, OFFICIAL_PHONE } from '../context/CartContext';
+
+const AVAILABLE_SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL', '28', '30', '32', '34', '36', '38', '40'];
+
+const PRESET_IMAGES = [
+  { label: 'Air Force Overalls', url: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?w=800&auto=format&fit=crop&q=80' },
+  { label: 'Army Camo Combat', url: 'https://images.unsplash.com/photo-1579829366248-204fe8413f31?w=800&auto=format&fit=crop&q=80' },
+  { label: 'Navy Blue Uniform', url: 'https://images.unsplash.com/photo-1508974239320-0a029497e820?w=800&auto=format&fit=crop&q=80' },
+  { label: 'Tracksuit & PT', url: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=800&auto=format&fit=crop&q=80' },
+  { label: 'Commando Apparel', url: 'https://images.unsplash.com/photo-1534367507873-d2d7e24c797f?w=800&auto=format&fit=crop&q=80' },
+  { label: 'Flight Bomber Jacket', url: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=800&auto=format&fit=crop&q=80' }
+];
+
+const PRESET_VIDEOS = [
+  { label: 'Air Wing Training', url: 'https://assets.mixkit.co/videos/preview/mixkit-fighter-jet-flying-in-the-clouds-41378-large.mp4' },
+  { label: 'Endurance Workout', url: 'https://assets.mixkit.co/videos/preview/mixkit-athlete-training-with-a-battle-rope-41584-large.mp4' },
+  { label: 'Physical Track Drill', url: 'https://assets.mixkit.co/videos/preview/mixkit-runner-taking-off-on-a-running-track-41551-large.mp4' }
+];
+
+export default function AdminCatalogModal() {
+  const { 
+    isAdminModalOpen, 
+    setIsAdminModalOpen, 
+    products, 
+    addProduct, 
+    updateProduct, 
+    deleteProduct, 
+    resetToDefaultCatalog,
+    orders,
+    updateOrderStatus
+  } = useCart();
+
+  const [activeTab, setActiveTab] = useState('catalog'); // 'catalog', 'orders', 'form'
+  const [editingId, setEditingId] = useState(null);
+  const [successMessage, setSuccessMessage] = useState('');
+  const [imageUploadSource, setImageUploadSource] = useState('file'); // 'file' or 'url'
+  const [videoUploadSource, setVideoUploadSource] = useState('file'); // 'file' or 'url'
+
+  const imageFileInputRef = useRef(null);
+  const videoFileInputRef = useRef(null);
+
+  // Form state
+  const initialForm = {
+    name: '',
+    tagline: '',
+    sport: 'Indian Air Force',
+    category: 'airforce',
+    gender: 'Unisex',
+    price: 1999,
+    originalPrice: 2799,
+    badge: 'Popular',
+    image: PRESET_IMAGES[0].url,
+    videoUrl: PRESET_VIDEOS[0].url,
+    sizes: ['M', 'L', 'XL'],
+    colors: [
+      { name: 'Sage Green', hex: '#526E48', image: PRESET_IMAGES[0].url },
+      { name: 'Navy Blue', hex: '#1E293B', image: PRESET_IMAGES[2].url }
+    ],
+    features: ['Durable ripstop fabric', 'Reinforced stitching', 'Breathable moisture-wicking weave'],
+    description: 'High-quality sportswear and uniforms supplied to Air Force, Army, and Navy personnel from Halwara, Ludhiana.'
+  };
+
+  const [formData, setFormData] = useState(initialForm);
+
+  if (!isAdminModalOpen) return null;
+
+  const handleOpenAddForm = () => {
+    setEditingId(null);
+    setFormData(initialForm);
+    setActiveTab('form');
+  };
+
+  const handleOpenEditForm = (prod) => {
+    setEditingId(prod.id);
+    setFormData({
+      name: prod.name || '',
+      tagline: prod.tagline || '',
+      sport: prod.sport || 'Indian Air Force',
+      category: prod.category || 'airforce',
+      gender: prod.gender || 'Unisex',
+      price: prod.price || 1999,
+      originalPrice: prod.originalPrice || Math.round(prod.price * 1.3),
+      badge: prod.badge || 'Featured',
+      image: prod.image || PRESET_IMAGES[0].url,
+      videoUrl: prod.videoUrl || '',
+      sizes: prod.sizes || ['M', 'L', 'XL'],
+      colors: prod.colors || [{ name: 'Standard', hex: '#334155' }],
+      features: prod.features || ['Premium fabric', 'Quality tested'],
+      description: prod.description || ''
+    });
+    setActiveTab('form');
+  };
+
+  const handleToggleSize = (s) => {
+    setFormData(prev => {
+      const exists = prev.sizes.includes(s);
+      return {
+        ...prev,
+        sizes: exists ? prev.sizes.filter(x => x !== s) : [...prev.sizes, s]
+      };
+    });
+  };
+
+  // Image Upload from PC or Mobile
+  const handleImageFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      if (event.target?.result) {
+        setFormData(prev => ({
+          ...prev,
+          image: event.target.result
+        }));
+        setSuccessMessage('Image loaded successfully from device!');
+        setTimeout(() => setSuccessMessage(''), 2500);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Video Upload from PC or Mobile
+  const handleVideoFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // If file is under 6MB, convert to base64 DataURL for persistence; otherwise use local ObjectURL
+    if (file.size <= 6 * 1024 * 1024) {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        if (event.target?.result) {
+          setFormData(prev => ({
+            ...prev,
+            videoUrl: event.target.result
+          }));
+          setSuccessMessage('Video loaded successfully from device!');
+          setTimeout(() => setSuccessMessage(''), 2500);
+        }
+      };
+      reader.readAsDataURL(file);
+    } else {
+      const objectUrl = URL.createObjectURL(file);
+      setFormData(prev => ({
+        ...prev,
+        videoUrl: objectUrl
+      }));
+      setSuccessMessage('Video linked successfully from device!');
+      setTimeout(() => setSuccessMessage(''), 2500);
+    }
+  };
+
+  const handleSaveProduct = (e) => {
+    e.preventDefault();
+    if (!formData.name.trim()) return;
+
+    if (editingId) {
+      updateProduct(editingId, formData);
+      setSuccessMessage(`Updated "${formData.name}" in catalogue!`);
+    } else {
+      addProduct(formData);
+      setSuccessMessage(`Added "${formData.name}" to live catalogue!`);
+    }
+
+    setTimeout(() => setSuccessMessage(''), 3000);
+    setActiveTab('catalog');
+  };
+
+  const handleDelete = (id, name) => {
+    if (window.confirm(`Are you sure you want to remove "${name}" from the live catalogue?`)) {
+      deleteProduct(id);
+      setSuccessMessage(`Removed "${name}" from catalogue.`);
+      setTimeout(() => setSuccessMessage(''), 3000);
+    }
+  };
+
+  const handleResetCatalog = () => {
+    if (window.confirm('Reset catalogue to the 5 default items?')) {
+      resetToDefaultCatalog();
+      setSuccessMessage('Restored 5 default items.');
+      setTimeout(() => setSuccessMessage(''), 3000);
+    }
+  };
+
+  // Calculate discount percentage
+  const calcDiscountPercent = () => {
+    if (formData.originalPrice > formData.price) {
+      return Math.round(((formData.originalPrice - formData.price) / formData.originalPrice) * 100);
+    }
+    return 0;
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fadeIn">
+      <div 
+        className="relative bg-brand-surface border border-brand-border rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-scaleUp"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Top Header */}
+        <div className="p-4 sm:p-6 border-b border-brand-border bg-slate-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+              <Package className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="font-display text-lg sm:text-xl font-extrabold text-white uppercase tracking-wider">
+                  Admin Catalogue Portal
+                </h2>
+                <span className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                  ADMIN ACCESS
+                </span>
+              </div>
+              <p className="text-xs text-slate-400">
+                Haryana Sports Wear • Halwara, Ludhiana • Hotline: +91 {OFFICIAL_PHONE}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 self-end sm:self-center">
+            <button
+              onClick={() => setIsAdminModalOpen(false)}
+              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Tab Navigation */}
+        <div className="px-6 border-b border-brand-border bg-brand-dark/90 flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-1 sm:gap-4">
+            <button
+              onClick={() => setActiveTab('catalog')}
+              className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+                activeTab === 'catalog' 
+                  ? 'border-amber-400 text-amber-400' 
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Package className="w-4 h-4" />
+              <span>Products Catalogue ({products.length})</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('orders')}
+              className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+                activeTab === 'orders' 
+                  ? 'border-amber-400 text-amber-400' 
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <ShoppingBag className="w-4 h-4" />
+              <span>Customer Orders ({orders.length})</span>
+            </button>
+
+            {activeTab === 'form' && (
+              <span className="py-3 px-3 text-xs sm:text-sm font-bold border-b-2 border-emerald-400 text-emerald-400 flex items-center gap-2">
+                <Edit3 className="w-4 h-4" />
+                <span>{editingId ? 'Edit Item' : 'Add Item'}</span>
+              </span>
+            )}
+          </div>
+
+          {activeTab === 'catalog' && (
+            <div className="flex items-center gap-2 py-2">
+              <button
+                onClick={handleResetCatalog}
+                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition-colors flex items-center gap-1"
+                title="Reset to 5 default items"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset 5 Items</span>
+              </button>
+
+              <button
+                onClick={handleOpenAddForm}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-yellow-400 hover:to-amber-300 transition-all flex items-center gap-1.5 shadow-md"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Item</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Feedback Message */}
+        {successMessage && (
+          <div className="bg-emerald-500/10 border-b border-emerald-500/30 px-6 py-2.5 text-xs text-emerald-400 flex items-center gap-2">
+            <Check className="w-4 h-4" />
+            <span className="font-semibold">{successMessage}</span>
+          </div>
+        )}
+
+        {/* Tab Content Body */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+          {/* TAB 1: CATALOGUE LIST */}
+          {activeTab === 'catalog' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between text-xs text-slate-400 pb-2">
+                <span>Manage products displayed across Air Force, Army, Navy and fitness categories.</span>
+                <span className="font-mono text-amber-400 font-bold">{products.length} Live Items</span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3">
+                {products.map(prod => (
+                  <div 
+                    key={prod.id}
+                    className="bg-brand-dark/80 border border-brand-border hover:border-slate-600 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-slate-900 border border-brand-border flex-shrink-0">
+                        <img 
+                          src={prod.image} 
+                          alt={prod.name} 
+                          className="w-full h-full object-cover"
+                        />
+                        {prod.videoUrl && (
+                          <span className="absolute bottom-1 right-1 bg-black/80 text-amber-400 p-1 rounded-md" title="Has product video">
+                            <Video className="w-3 h-3" />
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-brand-border">
+                            {prod.sport}
+                          </span>
+                          {prod.badge && (
+                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                              {prod.badge}
+                            </span>
+                          )}
+                          {prod.discount && (
+                            <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">
+                              {prod.discount}
+                            </span>
+                          )}
+                        </div>
+
+                        <h4 className="font-display text-sm sm:text-base font-bold text-white uppercase truncate">
+                          {prod.name}
+                        </h4>
+
+                        <div className="flex items-center gap-3 text-xs mt-1">
+                          <span className="text-white font-bold font-display">₹{prod.price}</span>
+                          {prod.originalPrice && (
+                            <span className="text-slate-500 line-through">₹{prod.originalPrice}</span>
+                          )}
+                          <span className="text-slate-400 hidden md:inline">
+                            Sizes: {prod.sizes?.join(', ') || 'Standard'}
+                          </span>
+                          <span className="text-slate-400 hidden lg:inline">
+                            Colors: {prod.colors?.map(c => c.name).join(', ') || '1 color'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
+                      {prod.videoUrl && (
+                        <a 
+                          href={prod.videoUrl} 
+                          target="_blank" 
+                          rel="noreferrer"
+                          className="p-2 rounded-xl bg-slate-800 text-amber-400 hover:text-white transition-colors"
+                          title="Preview Video"
+                        >
+                          <Video className="w-4 h-4" />
+                        </a>
+                      )}
+
+                      <button
+                        onClick={() => handleOpenEditForm(prod)}
+                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 border border-brand-border transition-colors"
+                      >
+                        <Edit3 className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Edit</span>
+                      </button>
+
+                      <button
+                        onClick={() => handleDelete(prod.id, prod.name)}
+                        className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/30 transition-colors"
+                        title="Delete Item"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: ORDERS MANAGEMENT */}
+          {activeTab === 'orders' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between text-xs text-slate-400 pb-2">
+                <span>All customer orders placed through the website.</span>
+                <span className="font-mono text-emerald-400 font-bold">{orders.length} Total Orders</span>
+              </div>
+
+              {orders.length === 0 ? (
+                <div className="py-12 text-center space-y-3 bg-brand-dark/50 rounded-2xl border border-brand-border">
+                  <Package className="w-12 h-12 text-slate-600 mx-auto" />
+                  <h4 className="text-white font-bold uppercase text-sm">No Orders Yet</h4>
+                  <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                    When customers place orders using UPI or Cash on Delivery, order logs and customer details will appear here.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {orders.map(ord => (
+                    <div 
+                      key={ord.orderNumber}
+                      className="bg-brand-dark/90 border border-brand-border rounded-2xl p-4 space-y-3 shadow-lg"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-brand-border/60">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-amber-400 text-sm">
+                              #{ord.orderNumber}
+                            </span>
+                            <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                              {ord.paymentStatus}
+                            </span>
+                            <span className="text-[10px] uppercase font-bold text-slate-400">
+                              Payment: {ord.paymentMethod.toUpperCase()}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-400 mt-0.5">
+                            Placed on {new Date(ord.date).toLocaleString('en-IN')}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <label className="text-xs text-slate-400">Status:</label>
+                          <select
+                            value={ord.status}
+                            onChange={(e) => updateOrderStatus(ord.orderNumber, e.target.value)}
+                            className="bg-brand-surface border border-brand-border rounded-lg text-xs text-white px-2.5 py-1 focus:outline-none focus:border-amber-400"
+                          >
+                            <option value="Confirmed & Processing">Confirmed & Processing</option>
+                            <option value="Dispatched from Halwara">Dispatched from Halwara</option>
+                            <option value="Out for Delivery">Out for Delivery</option>
+                            <option value="Delivered">Delivered</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      {/* Customer Info */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-brand-surface/60 p-3 rounded-xl border border-brand-border/40">
+                        <div>
+                          <span className="text-slate-400 block text-[10px] uppercase font-bold">Customer Name</span>
+                          <p className="text-white font-semibold">{ord.customer.name}</p>
+                          <p className="text-amber-400 font-mono font-bold">📞 {ord.customer.phone}</p>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block text-[10px] uppercase font-bold">Email (Optional)</span>
+                          <p className="text-slate-300">{ord.customer.email || 'Not Provided'}</p>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block text-[10px] uppercase font-bold">Delivery Address</span>
+                          <p className="text-slate-300 line-clamp-2">
+                            {ord.customer.address}, {ord.customer.city} ({ord.customer.pincode})
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Order Items */}
+                      <div className="divide-y divide-brand-border/40">
+                        {ord.items.map((it, idx) => (
+                          <div key={idx} className="py-2 flex items-center justify-between text-xs">
+                            <div className="flex items-center gap-2">
+                              <img src={it.image} alt="" className="w-8 h-8 rounded object-cover bg-slate-800" />
+                              <div>
+                                <p className="font-semibold text-white">{it.name}</p>
+                                <p className="text-[10px] text-slate-400">
+                                  Size: <span className="text-amber-300 font-bold">{it.size}</span> | Color: {it.color?.name || 'Standard'} | Qty: {it.quantity}
+                                </p>
+                              </div>
+                            </div>
+                            <span className="font-mono font-bold text-white">
+                              ₹{it.price * it.quantity}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Summary & WhatsApp Actions */}
+                      <div className="pt-2 border-t border-brand-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="text-xs">
+                          <span className="text-slate-400">Total Order Value: </span>
+                          <span className="text-base font-bold text-amber-400 font-display">
+                            ₹{ord.finalTotal}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {/* Chat with customer on WhatsApp */}
+                          <a
+                            href={`https://wa.me/91${ord.customer.phone.replace(/[^0-9]/g, '')}?text=Hello%20${encodeURIComponent(ord.customer.name)},%20regarding%20your%20order%20%23${ord.orderNumber}%20from%20Haryana%20Sports%20Wear,%20Halwara:`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-colors"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            <span>WhatsApp Customer</span>
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: ADD / EDIT PRODUCT FORM */}
+          {activeTab === 'form' && (
+            <form onSubmit={handleSaveProduct} className="space-y-6">
+              <div className="bg-brand-dark/90 p-5 rounded-2xl border border-brand-border space-y-4">
+                <h3 className="font-display font-bold text-base text-amber-400 uppercase tracking-wide flex items-center gap-2">
+                  <Package className="w-4 h-4" />
+                  <span>Item Details & Media</span>
+                </h3>
+
+                {/* Name & Tagline */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      Item Name *
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.name}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      placeholder="e.g. Aviator Flight Overall"
+                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-amber-400"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      Short Subtitle / Specification
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.tagline}
+                      onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
+                      placeholder="e.g. 7-Pocket Suit • Heavy Duty"
+                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+
+                {/* Service Branch & Category */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      Category Branch
+                    </label>
+                    <select
+                      value={formData.sport}
+                      onChange={(e) => setFormData({ ...formData, sport: e.target.value })}
+                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                    >
+                      <option value="Indian Air Force">Indian Air Force</option>
+                      <option value="Indian Army">Indian Army</option>
+                      <option value="Indian Navy">Indian Navy</option>
+                      <option value="Physical Training">Physical Training & Fitness</option>
+                      <option value="Tracksuits & Warmups">Tracksuits & Warmups</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      Menu Category
+                    </label>
+                    <select
+                      value={formData.category}
+                      onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                    >
+                      <option value="airforce">Air Force Apparel</option>
+                      <option value="army">Army Uniforms & Tracksuits</option>
+                      <option value="navy">Navy Apparel</option>
+                      <option value="combats">Combats & Field Wear</option>
+                      <option value="pt-gear">PT Tracksuits & Conditioning</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      Badge (e.g. Best Seller, New)
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.badge}
+                      onChange={(e) => setFormData({ ...formData, badge: e.target.value })}
+                      placeholder="e.g. Best Seller, Popular, New"
+                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+
+                {/* Pricing & % Off */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-brand-border/40">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      Selling Price (₹) *
+                    </label>
+                    <input
+                      type="number"
+                      value={formData.price}
+                      onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
+                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-sm font-mono text-amber-400 font-bold focus:outline-none focus:border-amber-400"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      MRP / Original Price (₹)
+                    </label>
+                    <input
+                      type="number"
+                      value={formData.originalPrice}
+                      onChange={(e) => setFormData({ ...formData, originalPrice: Number(e.target.value) })}
+                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-sm font-mono text-slate-400 focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+
+                  <div className="flex flex-col justify-end">
+                    <div className="p-2 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-300 flex items-center justify-between">
+                      <span className="font-bold flex items-center gap-1">
+                        <Percent className="w-3.5 h-3.5" /> Discount:
+                      </span>
+                      <span className="font-mono font-black text-sm text-emerald-400">
+                        {calcDiscountPercent()}% OFF
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Available Sizes */}
+                <div className="pt-2 border-t border-brand-border/40">
+                  <label className="block text-xs font-bold text-slate-300 uppercase mb-2">
+                    Available Sizes (Click to toggle)
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {AVAILABLE_SIZES.map(sz => {
+                      const isSelected = formData.sizes.includes(sz);
+                      return (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => handleToggleSize(sz)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                            isSelected 
+                              ? 'bg-amber-400 text-slate-950 border-amber-400' 
+                              : 'bg-brand-surface text-slate-400 border-brand-border hover:text-white'
+                          }`}
+                        >
+                          {sz}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Media: Image Upload (PC / Mobile + URL) */}
+                <div className="pt-2 border-t border-brand-border/40 space-y-3">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <h4 className="font-display font-bold text-sm text-white uppercase flex items-center gap-2">
+                      <ImageIcon className="w-4 h-4 text-brand-gold" />
+                      <span>Product Image (From Device or URL)</span>
+                    </h4>
+
+                    {/* Image Source Mode Toggle */}
+                    <div className="flex items-center bg-slate-900 rounded-lg p-1 border border-brand-border text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setImageUploadSource('file')}
+                        className={`px-2.5 py-1 rounded-md font-bold transition-colors ${
+                          imageUploadSource === 'file' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        📁 Choose from PC / Mobile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setImageUploadSource('url')}
+                        className={`px-2.5 py-1 rounded-md font-bold transition-colors ${
+                          imageUploadSource === 'url' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        🔗 Web Image URL
+                      </button>
+                    </div>
+                  </div>
+
+                  {imageUploadSource === 'file' ? (
+                    <div className="p-4 bg-brand-surface border-2 border-dashed border-amber-500/40 rounded-2xl text-center space-y-3">
+                      <input
+                        type="file"
+                        ref={imageFileInputRef}
+                        accept="image/*"
+                        onChange={handleImageFileChange}
+                        className="hidden"
+                      />
+                      <div className="flex flex-col items-center justify-center">
+                        <FileImage className="w-10 h-10 text-amber-400 mb-2" />
+                        <p className="text-xs font-bold text-white">Select Photo from your Phone or Computer</p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">Supports JPG, PNG, WEBP from camera or gallery</p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => imageFileInputRef.current?.click()}
+                        className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 mx-auto shadow-md"
+                      >
+                        <Upload className="w-4 h-4" />
+                        <span>Browse / Take Photo</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div>
+                      <input
+                        type="url"
+                        value={formData.image}
+                        onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+                        placeholder="https://..."
+                        className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                        required
+                      />
+                      <div className="flex items-center gap-2 mt-2 overflow-x-auto pb-1">
+                        <span className="text-[11px] text-slate-400 whitespace-nowrap">Sample Photos:</span>
+                        {PRESET_IMAGES.map((p, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setFormData({ ...formData, image: p.url })}
+                            className="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded border border-brand-border whitespace-nowrap"
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Image Preview */}
+                  {formData.image && (
+                    <div className="flex items-center gap-3 p-2 bg-slate-900 rounded-xl border border-brand-border">
+                      <img src={formData.image} alt="Preview" className="w-14 h-14 object-cover rounded-lg border border-brand-border" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold text-white">Current Image Preview</p>
+                        <p className="text-[10px] text-emerald-400 truncate">Ready to display on product card</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Media: Video Upload (PC / Mobile + URL) */}
+                <div className="pt-2 border-t border-brand-border/40 space-y-3">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <h4 className="font-display font-bold text-sm text-white uppercase flex items-center gap-2">
+                      <Video className="w-4 h-4 text-amber-400" />
+                      <span>Product Video (From Device or URL)</span>
+                    </h4>
+
+                    {/* Video Source Mode Toggle */}
+                    <div className="flex items-center bg-slate-900 rounded-lg p-1 border border-brand-border text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setVideoUploadSource('file')}
+                        className={`px-2.5 py-1 rounded-md font-bold transition-colors ${
+                          videoUploadSource === 'file' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        🎥 Choose from PC / Mobile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVideoUploadSource('url')}
+                        className={`px-2.5 py-1 rounded-md font-bold transition-colors ${
+                          videoUploadSource === 'url' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        🔗 Web Video URL
+                      </button>
+                    </div>
+                  </div>
+
+                  {videoUploadSource === 'file' ? (
+                    <div className="p-4 bg-brand-surface border-2 border-dashed border-amber-500/40 rounded-2xl text-center space-y-3">
+                      <input
+                        type="file"
+                        ref={videoFileInputRef}
+                        accept="video/*"
+                        onChange={handleVideoFileChange}
+                        className="hidden"
+                      />
+                      <div className="flex flex-col items-center justify-center">
+                        <FileVideo className="w-10 h-10 text-amber-400 mb-2" />
+                        <p className="text-xs font-bold text-white">Select Video Clip from your Phone or Computer</p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">Supports MP4, WEBM, MOV short demonstration clips</p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => videoFileInputRef.current?.click()}
+                        className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 mx-auto shadow-md"
+                      >
+                        <Upload className="w-4 h-4" />
+                        <span>Browse / Record Video</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div>
+                      <input
+                        type="url"
+                        value={formData.videoUrl}
+                        onChange={(e) => setFormData({ ...formData, videoUrl: e.target.value })}
+                        placeholder="https://assets...mp4"
+                        className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                      />
+                      <div className="flex items-center gap-2 mt-2 overflow-x-auto pb-1">
+                        <span className="text-[11px] text-slate-400 whitespace-nowrap">Sample Clips:</span>
+                        {PRESET_VIDEOS.map((v, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setFormData({ ...formData, videoUrl: v.url })}
+                            className="text-[10px] bg-slate-800 hover:bg-slate-700 text-amber-300 px-2 py-1 rounded border border-amber-500/30 whitespace-nowrap"
+                          >
+                            {v.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Video Preview */}
+                  {formData.videoUrl && (
+                    <div className="p-3 bg-slate-900 rounded-xl border border-brand-border space-y-2">
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                          <Video className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Video Player Preview</span>
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setFormData({ ...formData, videoUrl: '' })}
+                          className="text-[11px] text-red-400 hover:underline"
+                        >
+                          Remove Video
+                        </button>
+                      </div>
+                      <div className="max-w-xs mx-auto rounded-lg overflow-hidden bg-black aspect-video">
+                        <video
+                          src={formData.videoUrl}
+                          controls
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Description */}
+                <div className="pt-2 border-t border-brand-border/40">
+                  <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                    Product Description
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('catalog')}
+                  className="px-5 py-2.5 rounded-xl border border-brand-border text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-yellow-400 hover:to-amber-300 text-slate-950 font-display font-extrabold uppercase tracking-wider text-xs flex items-center gap-2 shadow-lg"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{editingId ? 'Save Changes' : 'Publish Item'}</span>
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

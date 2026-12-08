@@ -1,0 +1,407 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  X, 
+  Star, 
+  Check, 
+  ShieldCheck, 
+  Truck, 
+  RotateCcw, 
+  Ruler, 
+  Heart, 
+  ShoppingBag, 
+  Sparkles,
+  ChevronRight,
+  Video,
+  Play
+} from 'lucide-react';
+import { useCart } from '../context/CartContext';
+
+export default function ProductQuickViewModal() {
+  const { 
+    quickViewProduct, 
+    setQuickViewProduct, 
+    addToCart, 
+    toggleWishlist, 
+    isWishlisted,
+    setIsCheckoutOpen,
+    requireAuth
+  } = useCart();
+
+  const [activeImage, setActiveImage] = useState('');
+  const [selectedColor, setSelectedColor] = useState(null);
+  const [selectedSize, setSelectedSize] = useState('L');
+  const [quantity, setQuantity] = useState(1);
+  const [showSizeGuide, setShowSizeGuide] = useState(false);
+  const [activeTab, setActiveTab] = useState('specs'); // 'specs', 'care', 'reviews'
+  const [mediaMode, setMediaMode] = useState('photo'); // 'photo' or 'video'
+
+  useEffect(() => {
+    if (quickViewProduct) {
+      const defaultColor = quickViewProduct.colors ? quickViewProduct.colors[0] : null;
+      setSelectedColor(defaultColor);
+      setActiveImage(defaultColor?.image || quickViewProduct.image);
+      setSelectedSize(quickViewProduct.sizes ? quickViewProduct.sizes[0] : 'L');
+      setQuantity(1);
+      setShowSizeGuide(false);
+      setActiveTab('specs');
+      setMediaMode('photo');
+    }
+  }, [quickViewProduct]);
+
+  if (!quickViewProduct) return null;
+
+  const isFavorite = isWishlisted(quickViewProduct.id);
+
+  const handleColorChange = (col) => {
+    setSelectedColor(col);
+    if (col.image) setActiveImage(col.image);
+    setMediaMode('photo');
+  };
+
+  const handleAddToCart = () => {
+    addToCart(quickViewProduct, selectedSize, selectedColor, quantity);
+    setQuickViewProduct(null);
+  };
+
+  const handleBuyNow = () => {
+    // Prompt login if not logged in (login after item selection), then immediately proceed to checkout
+    requireAuth(() => {
+      addToCart(quickViewProduct, selectedSize, selectedColor, quantity);
+      setQuickViewProduct(null);
+      setIsCheckoutOpen(true);
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-fadeIn">
+      
+      {/* Modal Card */}
+      <div 
+        className="relative bg-brand-surface border border-brand-border rounded-3xl max-w-4xl w-full overflow-hidden shadow-2xl animate-scaleUp"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Close Button */}
+        <button
+          onClick={() => setQuickViewProduct(null)}
+          className="absolute top-4 right-4 z-20 p-2 rounded-full bg-brand-dark/80 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          aria-label="Close modal"
+        >
+          <X className="w-5 h-5" />
+        </button>
+
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 p-6 sm:p-8">
+          
+          {/* Left Column: Media Gallery (Photos & Video) */}
+          <div className="md:col-span-6 space-y-3">
+            {/* Media Selector Tabs (if video is available) */}
+            {quickViewProduct.videoUrl && (
+              <div className="flex items-center gap-2 pb-1">
+                <button
+                  onClick={() => setMediaMode('photo')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                    mediaMode === 'photo'
+                      ? 'bg-amber-500 text-slate-950 shadow-md'
+                      : 'bg-slate-800 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <span>Photos & Angles</span>
+                </button>
+
+                <button
+                  onClick={() => setMediaMode('video')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                    mediaMode === 'video'
+                      ? 'bg-amber-500 text-slate-950 shadow-md'
+                      : 'bg-slate-800 text-amber-400 hover:text-white border border-amber-500/30'
+                  }`}
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>Watch Official Video</span>
+                </button>
+              </div>
+            )}
+
+            {/* Main Media Display Box */}
+            <div className="relative aspect-[4/4.5] rounded-2xl overflow-hidden bg-black border border-brand-border flex items-center justify-center">
+              {mediaMode === 'video' && quickViewProduct.videoUrl ? (
+                <video
+                  src={quickViewProduct.videoUrl}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="w-full h-full object-contain bg-black"
+                />
+              ) : (
+                <img
+                  src={activeImage}
+                  alt={quickViewProduct.name}
+                  className="w-full h-full object-cover object-center"
+                />
+              )}
+
+              {quickViewProduct.badge && (
+                <span className="absolute top-3 left-3 bg-brand-orange text-white text-xs font-black uppercase tracking-wider px-3 py-1 rounded-lg shadow-lg pointer-events-none">
+                  {quickViewProduct.badge}
+                </span>
+              )}
+
+              {quickViewProduct.discount && (
+                <span className="absolute top-3 right-3 bg-amber-400 text-slate-950 text-xs font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-lg shadow-lg pointer-events-none">
+                  {quickViewProduct.discount}
+                </span>
+              )}
+            </div>
+
+            {/* Thumbnails */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {quickViewProduct.images && quickViewProduct.images.length > 1 && quickViewProduct.images.map((img, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => {
+                    setActiveImage(img);
+                    setMediaMode('photo');
+                  }}
+                  className={`w-14 h-14 rounded-xl overflow-hidden border-2 flex-shrink-0 transition-all ${
+                    mediaMode === 'photo' && activeImage === img 
+                      ? 'border-brand-gold scale-105 shadow-md' 
+                      : 'border-brand-border opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <img src={img} alt="" className="w-full h-full object-cover" />
+                </button>
+              ))}
+
+              {quickViewProduct.videoUrl && (
+                <button
+                  onClick={() => setMediaMode('video')}
+                  className={`w-14 h-14 rounded-xl overflow-hidden border-2 flex-shrink-0 flex flex-col items-center justify-center bg-slate-900 transition-all ${
+                    mediaMode === 'video'
+                      ? 'border-amber-400 text-amber-400 scale-105 shadow-md'
+                      : 'border-brand-border text-slate-400 opacity-70 hover:opacity-100 hover:text-white'
+                  }`}
+                  title="Play product video"
+                >
+                  <Video className="w-5 h-5" />
+                  <span className="text-[9px] font-bold mt-0.5">VIDEO</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column: Product Configuration & Specs */}
+          <div className="md:col-span-6 flex flex-col justify-between space-y-4">
+            
+            <div>
+              {/* Category & Sport */}
+              <div className="flex items-center justify-between text-xs text-slate-400 font-bold mb-1">
+                <span className="uppercase text-amber-400 tracking-wider font-extrabold">{quickViewProduct.sport}</span>
+                <span>{quickViewProduct.gender} • Official Match Spec</span>
+              </div>
+
+              {/* Title */}
+              <h2 className="text-2xl font-display font-extrabold text-white uppercase tracking-tight leading-snug">
+                {quickViewProduct.name}
+              </h2>
+              <p className="text-xs text-slate-300 mt-1">
+                {quickViewProduct.tagline}
+              </p>
+
+              {/* Rating */}
+              <div className="flex items-center gap-3 mt-2 text-xs">
+                <div className="flex items-center text-amber-400">
+                  <Star className="w-4 h-4 fill-amber-400 mr-1" />
+                  <span className="font-bold text-white text-sm">{quickViewProduct.rating}</span>
+                </div>
+                <span className="text-slate-400">|</span>
+                <span className="text-slate-300 font-medium">{quickViewProduct.reviewsCount} verified athlete reviews</span>
+              </div>
+
+              {/* Price Row */}
+              <div className="flex items-baseline gap-3 mt-4 pt-4 border-t border-brand-border">
+                <span className="text-2xl sm:text-3xl font-display font-extrabold text-white">
+                  ₹{quickViewProduct.price.toLocaleString('en-IN')}
+                </span>
+                {quickViewProduct.originalPrice && (
+                  <span className="text-base text-slate-500 line-through">
+                    ₹{quickViewProduct.originalPrice.toLocaleString('en-IN')}
+                  </span>
+                )}
+                {quickViewProduct.discount && (
+                  <span className="text-xs font-black text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-md border border-amber-400/30">
+                    SAVE {quickViewProduct.discount}
+                  </span>
+                )}
+              </div>
+
+              {/* Color Swatches */}
+              {quickViewProduct.colors && (
+                <div className="mt-4">
+                  <div className="flex items-center justify-between text-xs mb-2">
+                    <span className="font-bold text-slate-300">Selected Color:</span>
+                    <span className="text-amber-400 font-semibold">{selectedColor?.name}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {quickViewProduct.colors.map((color, idx) => (
+                      <button
+                        key={idx}
+                        onClick={() => handleColorChange(color)}
+                        className={`w-7 h-7 rounded-full border-2 transition-transform ${
+                          selectedColor?.name === color.name 
+                            ? 'ring-2 ring-brand-gold scale-110 border-white' 
+                            : 'border-slate-600 hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: color.hex }}
+                        title={color.name}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Size Selector */}
+              {quickViewProduct.sizes && (
+                <div className="mt-4">
+                  <div className="flex items-center justify-between text-xs mb-2">
+                    <span className="font-bold text-slate-300">Select Size:</span>
+                    <button
+                      onClick={() => setShowSizeGuide(!showSizeGuide)}
+                      className="text-amber-400 hover:text-amber-300 font-bold flex items-center gap-1"
+                    >
+                      <Ruler className="w-3.5 h-3.5" />
+                      <span>{showSizeGuide ? 'Hide Size Chart' : 'Size Chart (Inches/CM)'}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {quickViewProduct.sizes.map(size => (
+                      <button
+                        key={size}
+                        onClick={() => setSelectedSize(size)}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                          selectedSize === size
+                            ? 'bg-brand-gold text-black shadow-lg shadow-amber-500/20'
+                            : 'bg-brand-card border border-brand-border text-slate-300 hover:border-slate-500'
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Size Guide Table Toggle */}
+                  {showSizeGuide && (
+                    <div className="mt-3 p-3 bg-brand-dark/90 rounded-xl border border-brand-border text-[11px] animate-fadeIn">
+                      <div className="font-bold text-white mb-2">Standard Haryana Combat Fit Measurements:</div>
+                      <div className="grid grid-cols-4 gap-2 text-center text-slate-300">
+                        <div className="font-bold text-amber-400">Size</div>
+                        <div className="font-bold text-amber-400">Chest</div>
+                        <div className="font-bold text-amber-400">Waist</div>
+                        <div className="font-bold text-amber-400">Weight (kg)</div>
+                        <div>S</div><div>36-38"</div><div>28-30"</div><div>57-65 kg</div>
+                        <div>M</div><div>39-41"</div><div>31-33"</div><div>65-74 kg</div>
+                        <div>L</div><div>42-44"</div><div>34-36"</div><div>74-86 kg</div>
+                        <div>XL</div><div>45-47"</div><div>37-39"</div><div>86-97 kg</div>
+                        <div>2XL</div><div>48-51"</div><div>40-43"</div><div>97-125 kg</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Quantity Selector */}
+              <div className="mt-4 flex items-center gap-3">
+                <span className="text-xs font-bold text-slate-300">Quantity:</span>
+                <div className="flex items-center bg-brand-card border border-brand-border rounded-xl">
+                  <button
+                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                    className="px-3 py-1.5 text-slate-400 hover:text-white text-sm font-bold"
+                  >
+                    -
+                  </button>
+                  <span className="px-3 text-xs font-bold text-white">{quantity}</span>
+                  <button
+                    onClick={() => setQuantity(quantity + 1)}
+                    className="px-3 py-1.5 text-slate-400 hover:text-white text-sm font-bold"
+                  >
+                    +
+                  </button>
+                </div>
+                <span className="text-[11px] text-emerald-400 font-medium">✓ Ready for dispatch</span>
+              </div>
+
+              {/* Tabs for Tech Specs / Description */}
+              <div className="mt-5 border-t border-brand-border pt-3">
+                <div className="flex items-center gap-4 text-xs font-bold border-b border-brand-border/60 pb-2">
+                  <button
+                    onClick={() => setActiveTab('specs')}
+                    className={`${activeTab === 'specs' ? 'text-brand-gold border-b-2 border-brand-gold pb-2 -mb-2' : 'text-slate-400 hover:text-white'}`}
+                  >
+                    Fabric & Engineering
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('care')}
+                    className={`${activeTab === 'care' ? 'text-brand-gold border-b-2 border-brand-gold pb-2 -mb-2' : 'text-slate-400 hover:text-white'}`}
+                  >
+                    Wash & Akhada Care
+                  </button>
+                </div>
+
+                <div className="py-2.5 text-xs text-slate-300 leading-relaxed">
+                  {activeTab === 'specs' ? (
+                    <div className="space-y-1.5">
+                      <p className="text-slate-300 mb-2">{quickViewProduct.description}</p>
+                      {quickViewProduct.techSpecs?.map((spec, i) => (
+                        <div key={i} className="flex items-start justify-between text-[11px] py-1 border-b border-brand-border/30">
+                          <span className="text-slate-400 font-semibold">{spec.title}:</span>
+                          <span className="text-slate-200 font-medium text-right max-w-[60%]">{spec.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-300">
+                      {quickViewProduct.care?.map((c, i) => (
+                        <li key={i}>{c}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+
+            </div>
+
+            {/* Action Buttons */}
+            <div className="pt-4 border-t border-brand-border flex items-center gap-3">
+              <button
+                onClick={handleAddToCart}
+                className="flex-1 py-3 px-4 bg-brand-surface hover:bg-slate-800 border border-brand-border hover:border-amber-400 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md"
+              >
+                <ShoppingBag className="w-4 h-4 text-brand-gold" />
+                <span>Add to Cart</span>
+              </button>
+
+              <button
+                onClick={handleBuyNow}
+                className="flex-1 py-3 px-4 bg-gradient-to-r from-brand-orange via-amber-600 to-brand-gold text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg shadow-orange-500/20 active:scale-95"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Instant Buy Now</span>
+              </button>
+
+              <button
+                onClick={() => toggleWishlist(quickViewProduct.id)}
+                className="p-3 bg-brand-card border border-brand-border rounded-xl text-slate-300 hover:text-red-500 transition-colors"
+                aria-label="Wishlist"
+              >
+                <Heart className={`w-4 h-4 ${isFavorite ? 'fill-red-500 text-red-500' : ''}`} />
+              </button>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+  );
+}
