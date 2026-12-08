@@ -13,9 +13,10 @@ import {
   Check,
   MessageSquare
 } from 'lucide-react';
-import { OFFICIAL_PHONE } from '../context/CartContext';
+import { useCart, OFFICIAL_PHONE } from '../context/CartContext';
 
 export default function Footer({ onNavigate, onOpenCustomizer }) {
+  const { setIsOrderTrackingOpen, setIsBulkModalOpen } = useCart();
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
@@ -193,6 +194,16 @@ export default function Footer({ onNavigate, onOpenCustomizer }) {
               <li>
                 <button onClick={() => onNavigate('catalog')} className="hover:text-amber-400 transition-colors">
                   Field Load Rucksacks
+                </button>
+              </li>
+              <li>
+                <button onClick={() => setIsOrderTrackingOpen(true)} className="hover:text-amber-400 transition-colors">
+                  Track My Order & Payment
+                </button>
+              </li>
+              <li>
+                <button onClick={() => setIsBulkModalOpen(true)} className="hover:text-amber-400 transition-colors">
+                  Bulk & Academy Orders
                 </button>
               </li>
               <li>

@@ -51,6 +51,10 @@ export default function ProductQuickViewModal() {
   if (!quickViewProduct) return null;
 
   const isFavorite = isWishlisted(quickViewProduct.id);
+  const stockQty = Number(quickViewProduct.stockQuantity ?? (quickViewProduct.inStock === false ? 0 : 25));
+  const lowThresh = Number(quickViewProduct.lowStockThreshold ?? 5);
+  const isOutOfStock = quickViewProduct.inStock === false || stockQty <= 0;
+  const isLowStock = !isOutOfStock && stockQty <= lowThresh;
 
   const handleColorChange = (col) => {
     setSelectedColor(col);
@@ -59,11 +63,13 @@ export default function ProductQuickViewModal() {
   };
 
   const handleAddToCart = () => {
+    if (isOutOfStock) return;
     addToCart(quickViewProduct, selectedSize, selectedColor, quantity);
     setQuickViewProduct(null);
   };
 
   const handleBuyNow = () => {
+    if (isOutOfStock) return;
     // Prompt login if not logged in (login after item selection), then immediately proceed to checkout
     requireAuth(() => {
       addToCart(quickViewProduct, selectedSize, selectedColor, quantity);
@@ -320,13 +326,20 @@ export default function ProductQuickViewModal() {
                   </button>
                   <span className="px-3 text-xs font-bold text-white">{quantity}</span>
                   <button
-                    onClick={() => setQuantity(quantity + 1)}
-                    className="px-3 py-1.5 text-slate-400 hover:text-white text-sm font-bold"
+                    onClick={() => setQuantity(Math.min(Math.max(1, stockQty), quantity + 1))}
+                    disabled={isOutOfStock || quantity >= stockQty}
+                    className="px-3 py-1.5 text-slate-400 hover:text-white text-sm font-bold disabled:opacity-40"
                   >
                     +
                   </button>
                 </div>
-                <span className="text-[11px] text-emerald-400 font-medium">✓ Ready for dispatch</span>
+                {isOutOfStock ? (
+                  <span className="text-[11px] text-red-400 font-bold">✕ Currently Out of Stock</span>
+                ) : isLowStock ? (
+                  <span className="text-[11px] text-amber-400 font-bold">⚡ Only {stockQty} left in stock!</span>
+                ) : (
+                  <span className="text-[11px] text-emerald-400 font-medium">✓ {stockQty} in stock • Ready for dispatch</span>
+                )}
               </div>
 
               {/* Tabs for Tech Specs / Description */}
@@ -373,18 +386,20 @@ export default function ProductQuickViewModal() {
             <div className="pt-4 border-t border-brand-border flex items-center gap-3">
               <button
                 onClick={handleAddToCart}
-                className="flex-1 py-3 px-4 bg-brand-surface hover:bg-slate-800 border border-brand-border hover:border-amber-400 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md"
+                disabled={isOutOfStock}
+                className="flex-1 py-3 px-4 bg-brand-surface hover:bg-slate-800 border border-brand-border hover:border-amber-400 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <ShoppingBag className="w-4 h-4 text-brand-gold" />
-                <span>Add to Cart</span>
+                <span>{isOutOfStock ? 'Out of Stock' : 'Add to Cart'}</span>
               </button>
 
               <button
                 onClick={handleBuyNow}
-                className="flex-1 py-3 px-4 bg-gradient-to-r from-brand-orange via-amber-600 to-brand-gold text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg shadow-orange-500/20 active:scale-95"
+                disabled={isOutOfStock}
+                className="flex-1 py-3 px-4 bg-gradient-to-r from-brand-orange via-amber-600 to-brand-gold text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg shadow-orange-500/20 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Instant Buy Now</span>
+                <span>{isOutOfStock ? 'Sold Out' : 'Instant Buy Now'}</span>
               </button>
 
               <button

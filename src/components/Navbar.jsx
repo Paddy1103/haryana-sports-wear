@@ -18,7 +18,8 @@ import {
   Phone,
   Home,
   Layers,
-  ArrowRight
+  ArrowRight,
+  Truck
 } from 'lucide-react';
 import { useCart, OFFICIAL_PHONE, OFFICIAL_EMAIL } from '../context/CartContext';
 
@@ -30,6 +31,7 @@ export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomiz
     wishlist, 
     setQuickViewProduct, 
     setIsBulkModalOpen, 
+    setIsOrderTrackingOpen,
     products, 
     user, 
     logout, 
@@ -262,6 +264,13 @@ export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomiz
                         </button>
                       )}
                       <button
+                        onClick={() => setIsOrderTrackingOpen(true)}
+                        className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2"
+                      >
+                        <Truck className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>My Orders / Track</span>
+                      </button>
+                      <button
                         onClick={logout}
                         className="w-full text-left px-3 py-2 text-xs text-red-400 hover:bg-slate-800 flex items-center gap-2"
                       >
@@ -281,6 +290,16 @@ export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomiz
                   </button>
                 )}
               </div>
+
+              {/* Track / My Orders Icon Button */}
+              <button
+                onClick={() => setIsOrderTrackingOpen(true)}
+                className="hidden md:flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-brand-surface border border-brand-border hover:border-amber-500/40 text-xs font-bold text-slate-300 hover:text-white transition-colors flex-shrink-0"
+                title="Track Your Orders & Payment Status"
+              >
+                <Truck className="w-3.5 h-3.5 text-amber-400" />
+                <span className="hidden xl:inline">Orders</span>
+              </button>
 
               {/* Wishlist Icon Button */}
               <button
@@ -548,7 +567,14 @@ export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomiz
                       {isAdmin ? 'Admin' : 'Customer'}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 pt-2 border-t border-brand-border/60">
+                  <div className="flex items-center gap-2 pt-2 border-t border-brand-border/60 flex-wrap">
+                    <button
+                      onClick={() => { setIsOrderTrackingOpen(true); setIsMobileMenuOpen(false); }}
+                      className="flex-1 py-2 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 rounded-lg font-bold text-xs flex items-center justify-center gap-1"
+                    >
+                      <Truck className="w-3.5 h-3.5" />
+                      <span>My Orders</span>
+                    </button>
                     {isAdmin && (
                       <button
                         onClick={() => { setIsAdminModalOpen(true); setIsMobileMenuOpen(false); }}
@@ -568,13 +594,22 @@ export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomiz
                   </div>
                 </div>
               ) : (
-                <button
-                  onClick={() => { setIsAuthModalOpen(true); setIsMobileMenuOpen(false); }}
-                  className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5"
-                >
-                  <LogIn className="w-4 h-4 text-amber-400" />
-                  <span>Login with Mobile Number</span>
-                </button>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => { setIsAuthModalOpen(true); setIsMobileMenuOpen(false); }}
+                    className="py-2.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5"
+                  >
+                    <LogIn className="w-4 h-4 text-amber-400" />
+                    <span>Login (OTP)</span>
+                  </button>
+                  <button
+                    onClick={() => { setIsOrderTrackingOpen(true); setIsMobileMenuOpen(false); }}
+                    className="py-2.5 bg-brand-dark hover:bg-slate-800 text-emerald-300 border border-emerald-500/30 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5"
+                  >
+                    <Truck className="w-4 h-4 text-emerald-400" />
+                    <span>Track Orders</span>
+                  </button>
+                </div>
               )}
 
               {/* WhatsApp Direct Connect */}

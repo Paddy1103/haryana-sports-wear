@@ -31,6 +31,9 @@ export const INITIAL_PRODUCTS = [
     reviewsCount: 184,
     badge: 'Best Seller',
     inStock: true,
+    stockQuantity: 25,
+    soldCount: 0,
+    lowStockThreshold: 5,
     featured: true,
     videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-military-airplane-taking-off-during-sunset-41484-large.mp4',
     colors: [
@@ -68,6 +71,9 @@ export const INITIAL_PRODUCTS = [
     reviewsCount: 245,
     badge: 'Popular',
     inStock: true,
+    stockQuantity: 30,
+    soldCount: 0,
+    lowStockThreshold: 5,
     featured: true,
     videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-soldiers-marching-in-a-parade-42200-large.mp4',
     colors: [
@@ -102,6 +108,9 @@ export const INITIAL_PRODUCTS = [
     reviewsCount: 160,
     badge: 'Featured',
     inStock: true,
+    stockQuantity: 40,
+    soldCount: 0,
+    lowStockThreshold: 5,
     featured: true,
     videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-airplane-taking-off-seen-from-behind-41483-large.mp4',
     colors: [
@@ -136,6 +145,9 @@ export const INITIAL_PRODUCTS = [
     reviewsCount: 132,
     badge: 'New Arrival',
     inStock: true,
+    stockQuantity: 20,
+    soldCount: 0,
+    lowStockThreshold: 5,
     featured: true,
     videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-ship-sailing-in-the-ocean-at-sunset-41712-large.mp4',
     colors: [
@@ -169,6 +181,9 @@ export const INITIAL_PRODUCTS = [
     reviewsCount: 198,
     badge: 'Top Rated',
     inStock: true,
+    stockQuantity: 35,
+    soldCount: 0,
+    lowStockThreshold: 5,
     featured: true,
     videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-soldiers-running-in-tactical-formation-42202-large.mp4',
     colors: [

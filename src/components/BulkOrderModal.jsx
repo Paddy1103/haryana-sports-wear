@@ -10,9 +10,10 @@ import {
   Mail, 
   Sparkles,
   Shield,
-  Plane
+  Plane,
+  MessageSquare
 } from 'lucide-react';
-import { useCart } from '../context/CartContext';
+import { useCart, OFFICIAL_PHONE } from '../context/CartContext';
 
 export default function BulkOrderModal() {
   const { isBulkModalOpen, setIsBulkModalOpen } = useCart();
@@ -98,12 +99,23 @@ export default function BulkOrderModal() {
               <p className="text-emerald-400 font-mono">Mail: hrsportswear23@gmail.com</p>
               <p className="text-slate-300">Phone: +91 94169 39441</p>
             </div>
-            <button
-              onClick={handleClose}
-              className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold transition-colors"
-            >
-              Close Window
-            </button>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+              <a
+                href={`https://wa.me/91${OFFICIAL_PHONE}?text=${encodeURIComponent(`*BULK ORDER QUOTE - HARYANA SPORTS WEAR*\nTeam/Org: ${teamName}\nContact: ${contactName} (${contactPhone})\nCategory: ${gearType}\nQuantity: ${units} Units (${discountPercent}% Bulk Discount)\nEstimated Total: ₹${estimatedTotal.toLocaleString('en-IN')}`)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-md"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>Send Bulk Quote on WhatsApp</span>
+              </a>
+              <button
+                onClick={handleClose}
+                className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold transition-colors"
+              >
+                Close Window
+              </button>
+            </div>
           </div>
         ) : (
           <div className="p-6 sm:p-8 space-y-6">

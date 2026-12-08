@@ -35,11 +35,28 @@ function normalizeProductPayload(productData, existingProduct = null) {
     ? [primaryImage, ...productData.images.filter(img => img && img !== primaryImage)]
     : [primaryImage].filter(Boolean);
 
+  const stockQuantity = Math.max(
+    0,
+    Number(productData.stockQuantity ?? existingProduct?.stockQuantity ?? 25) || 0
+  );
+  const soldCount = Math.max(
+    0,
+    Number(productData.soldCount ?? existingProduct?.soldCount ?? 0) || 0
+  );
+  const lowStockThreshold = Math.max(
+    1,
+    Number(productData.lowStockThreshold ?? existingProduct?.lowStockThreshold ?? 5) || 5
+  );
+
   return {
     ...existingProduct,
     ...productData,
     price,
     originalPrice: originalPrice || price,
+    stockQuantity,
+    soldCount,
+    lowStockThreshold,
+    inStock: stockQuantity > 0,
     image: primaryImage,
     images,
     colors,
@@ -114,6 +131,8 @@ export function CartProvider({ children }) {
   const [couponError, setCouponError] = useState('');
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [isOrderTrackingOpen, setIsOrderTrackingOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [latestOrder, setLatestOrder] = useState(null);
   const [merchantUpiId, setMerchantUpiId] = useState(() => {
@@ -450,6 +469,35 @@ export function CartProvider({ children }) {
     setQuickViewProduct(prev => (prev?.id === id ? null : prev));
   };
 
+  const updateProductStock = async (id, nextStock) => {
+    const cleanStock = Math.max(0, Number(nextStock) || 0);
+
+    if (storageMode === 'supabase') {
+      const res = await fetch('/api/products', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': user.adminPin || ''
+        },
+        body: JSON.stringify({ id, stockQuantity: cleanStock })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to update stock quantity');
+      }
+      setProducts(prev => prev.map(item => (item.id === id ? data.product : item)));
+      return data.product;
+    }
+
+    setProducts(prev =>
+      prev.map(item =>
+        item.id === id
+          ? { ...item, stockQuantity: cleanStock, inStock: cleanStock > 0 }
+          : item
+      )
+    );
+  };
+
   const resetToDefaultCatalog = async () => {
     if (storageMode === 'supabase') {
       const res = await fetch('/api/products?action=reset', {
@@ -473,6 +521,13 @@ export function CartProvider({ children }) {
 
   // Cart Methods
   const addToCart = (product, size, color, quantity = 1, customDetails = null) => {
+    const isCustom = Boolean(customDetails) || String(product.id || '').startsWith('custom-');
+    const availableStock = isCustom ? 999 : Number(product.stockQuantity ?? (product.inStock === false ? 0 : 25));
+
+    if (!isCustom && (product.inStock === false || availableStock <= 0)) {
+      return;
+    }
+
     const colorObj = color || (product.colors && product.colors[0]) || { name: 'Standard', hex: '#334155' };
     const chosenSize = size || (product.sizes && product.sizes[0]) || 'L';
 
@@ -483,10 +538,14 @@ export function CartProvider({ children }) {
     setCart(prev => {
       const existing = prev.find(item => item.itemKey === itemKey);
       if (existing) {
+        const cappedQty = isCustom
+          ? existing.quantity + quantity
+          : Math.min(availableStock, existing.quantity + quantity);
         return prev.map(item =>
-          item.itemKey === itemKey ? { ...item, quantity: item.quantity + quantity } : item
+          item.itemKey === itemKey ? { ...item, quantity: cappedQty } : item
         );
       } else {
+        const cappedQty = isCustom ? quantity : Math.min(availableStock, quantity);
         return [
           ...prev,
           {
@@ -498,7 +557,7 @@ export function CartProvider({ children }) {
             size: chosenSize,
             color: colorObj,
             image: colorObj.image || product.image,
-            quantity,
+            quantity: cappedQty,
             isCustom: !!customDetails,
             customDetails
           }
@@ -625,13 +684,60 @@ export function CartProvider({ children }) {
       setOrders(prev => [savedOrder, ...prev]);
       setLatestOrder(savedOrder);
       clearCart();
+      // Sync remaining stock & sold counts immediately
+      refreshProducts();
       return savedOrder;
     }
+
+    // Local fallback: also deduct local stock & increment soldCount
+    const qtyById = {};
+    for (const it of orderData.items) {
+      if (!it.id || String(it.id).startsWith('custom-')) continue;
+      qtyById[it.id] = (qtyById[it.id] || 0) + (Number(it.quantity) || 1);
+    }
+    setProducts(prev =>
+      prev.map(p => {
+        const bought = qtyById[p.id];
+        if (!bought) return p;
+        const currStock = Number(p.stockQuantity ?? 25);
+        const nextStock = Math.max(0, currStock - bought);
+        return {
+          ...p,
+          stockQuantity: nextStock,
+          soldCount: Number(p.soldCount ?? 0) + bought,
+          inStock: nextStock > 0
+        };
+      })
+    );
 
     setOrders(prev => [orderData, ...prev]);
     setLatestOrder(orderData);
     clearCart();
     return orderData;
+  };
+
+  const fetchMyOrders = async (phoneInput, orderNumberInput = '') => {
+    const cleanPhone = String(phoneInput || '').replace(/[^0-9]/g, '').slice(-10);
+    const cleanOrderNo = String(orderNumberInput || '').trim().toUpperCase();
+    if (cleanPhone.length !== 10) {
+      throw new Error('Please enter a valid 10-digit mobile number.');
+    }
+
+    if (storageMode === 'supabase') {
+      const qs = new URLSearchParams({ phone: cleanPhone });
+      if (cleanOrderNo) qs.set('orderNumber', cleanOrderNo);
+      const res = await fetch(`/api/orders?${qs.toString()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not fetch orders.');
+      return data.orders || [];
+    }
+
+    return orders.filter(ord => {
+      const rowPhone = String(ord.customer?.phone || '').replace(/[^0-9]/g, '').slice(-10);
+      if (rowPhone !== cleanPhone) return false;
+      if (cleanOrderNo && String(ord.orderNumber || '').toUpperCase() !== cleanOrderNo) return false;
+      return true;
+    });
   };
 
   const updateOrderStatus = async (orderNumber, newStatus = null, newPaymentStatus = null) => {
@@ -716,6 +822,7 @@ export function CartProvider({ children }) {
         uploadProductMedia,
         addProduct,
         updateProduct,
+        updateProductStock,
         deleteProduct,
         resetToDefaultCatalog,
 
@@ -756,6 +863,10 @@ export function CartProvider({ children }) {
         setIsCartOpen,
         isCheckoutOpen,
         setIsCheckoutOpen,
+        isBulkModalOpen,
+        setIsBulkModalOpen,
+        isOrderTrackingOpen,
+        setIsOrderTrackingOpen,
         quickViewProduct,
         setQuickViewProduct,
 
@@ -767,6 +878,7 @@ export function CartProvider({ children }) {
         // Orders
         orders,
         placeOrder,
+        fetchMyOrders,
         updateOrderStatus,
         latestOrder,
         setLatestOrder,

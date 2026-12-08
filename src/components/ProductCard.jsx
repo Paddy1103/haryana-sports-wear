@@ -16,8 +16,14 @@ export default function ProductCard({ product }) {
 
   const isFavorite = isWishlisted(product.id);
 
+  const stockQty = Number(product.stockQuantity ?? (product.inStock === false ? 0 : 25));
+  const lowThresh = Number(product.lowStockThreshold ?? 5);
+  const isOutOfStock = product.inStock === false || stockQty <= 0;
+  const isLowStock = !isOutOfStock && stockQty <= lowThresh;
+
   const handleQuickAdd = (e) => {
     e.stopPropagation();
+    if (isOutOfStock) return;
     addToCart(product, selectedSize, selectedColor, 1);
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 1500);
@@ -155,21 +161,36 @@ export default function ProductCard({ product }) {
                 </span>
               )}
             </div>
-            <span className="text-[10px] text-emerald-400 font-semibold block">
-              In Stock • Ready to Dispatch
-            </span>
+            {isOutOfStock ? (
+              <span className="text-[10px] text-red-400 font-bold block">
+                Out of Stock
+              </span>
+            ) : isLowStock ? (
+              <span className="text-[10px] text-amber-400 font-bold block">
+                Only {stockQty} left in stock!
+              </span>
+            ) : (
+              <span className="text-[10px] text-emerald-400 font-semibold block">
+                In Stock • Ready to Dispatch
+              </span>
+            )}
           </div>
 
           <button
             onClick={handleQuickAdd}
+            disabled={isOutOfStock}
             className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-md ${
-              isAdded 
+              isOutOfStock
+                ? 'bg-slate-800 text-slate-500 cursor-not-allowed border border-brand-border'
+                : isAdded 
                 ? 'bg-emerald-600 text-white' 
                 : 'bg-brand-orange hover:bg-orange-500 text-white active:scale-95'
             }`}
-            title="Quick add to cart"
+            title={isOutOfStock ? 'Currently out of stock' : 'Quick add to cart'}
           >
-            {isAdded ? (
+            {isOutOfStock ? (
+              <span className="text-[11px]">Sold Out</span>
+            ) : isAdded ? (
               <>
                 <Check className="w-3.5 h-3.5" />
                 <span>Added</span>

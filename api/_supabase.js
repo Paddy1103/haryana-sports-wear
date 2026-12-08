@@ -83,6 +83,7 @@ export async function readJsonBody(req) {
 
 export function dbRowToProduct(row) {
   if (!row) return null;
+  const stockQuantity = row.stock_quantity != null ? Number(row.stock_quantity) : 25;
   return {
     id: row.id,
     name: row.name,
@@ -96,7 +97,10 @@ export function dbRowToProduct(row) {
     rating: row.rating != null ? Number(row.rating) : 5.0,
     reviewsCount: row.reviews_count != null ? Number(row.reviews_count) : 1,
     badge: row.badge || '',
-    inStock: row.in_stock ?? true,
+    inStock: row.stock_quantity != null ? stockQuantity > 0 : (row.in_stock ?? true),
+    stockQuantity,
+    soldCount: row.sold_count != null ? Number(row.sold_count) : 0,
+    lowStockThreshold: row.low_stock_threshold != null ? Number(row.low_stock_threshold) : 5,
     featured: row.featured ?? false,
     image: row.image,
     images: Array.isArray(row.images) ? row.images : [row.image].filter(Boolean),
@@ -118,6 +122,10 @@ export function productToDbRow(product) {
       ? `${Math.round(((originalPrice - price) / originalPrice) * 100)}% OFF`
       : product.discount || 'Special Price';
 
+  const stockQuantity = Math.max(0, Number(product.stockQuantity ?? 25) || 0);
+  const soldCount = Math.max(0, Number(product.soldCount ?? 0) || 0);
+  const lowStockThreshold = Math.max(1, Number(product.lowStockThreshold ?? 5) || 5);
+
   const primaryImage = product.image || '';
   const colors = Array.isArray(product.colors) && product.colors.length > 0
     ? product.colors
@@ -136,7 +144,10 @@ export function productToDbRow(product) {
     rating: product.rating != null ? Number(product.rating) : 5.0,
     reviews_count: product.reviewsCount != null ? Number(product.reviewsCount) : 1,
     badge: product.badge || '',
-    in_stock: product.inStock ?? true,
+    in_stock: stockQuantity > 0,
+    stock_quantity: stockQuantity,
+    sold_count: soldCount,
+    low_stock_threshold: lowStockThreshold,
     featured: product.featured ?? false,
     image: primaryImage,
     images: Array.isArray(product.images) && product.images.length > 0

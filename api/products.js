@@ -100,6 +100,27 @@ export default async function handler(req, res) {
       return res.status(200).json({ configured: true, product: dbRowToProduct(data) });
     }
 
+    if (req.method === 'PATCH') {
+      const id = body.id || req.query?.id;
+      if (!id) {
+        return res.status(400).json({ error: 'Product id is required for stock update.' });
+      }
+      const stockQuantity = Math.max(0, Number(body.stockQuantity ?? 0) || 0);
+      const { data, error } = await supabase
+        .from('products')
+        .update({
+          stock_quantity: stockQuantity,
+          in_stock: stockQuantity > 0,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', id)
+        .select('*')
+        .single();
+
+      if (error) throw error;
+      return res.status(200).json({ configured: true, product: dbRowToProduct(data) });
+    }
+
     if (req.method === 'DELETE') {
       const id = req.query?.id || body?.id;
       if (!id) {
@@ -115,7 +136,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ configured: true, deletedId: id });
     }
 
-    res.setHeader('Allow', 'GET, POST, PUT, DELETE');
+    res.setHeader('Allow', 'GET, POST, PUT, PATCH, DELETE');
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
     console.error('[/api/products] error:', err);

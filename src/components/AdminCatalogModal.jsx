@@ -63,6 +63,7 @@ export default function AdminCatalogModal() {
     uploadProductMedia,
     addProduct, 
     updateProduct, 
+    updateProductStock,
     deleteProduct, 
     resetToDefaultCatalog,
     orders,
@@ -103,6 +104,8 @@ export default function AdminCatalogModal() {
     gender: 'Unisex',
     price: 1999,
     originalPrice: 2799,
+    stockQuantity: 25,
+    lowStockThreshold: 5,
     badge: 'Popular',
     image: PRESET_IMAGES[0].url,
     videoUrl: PRESET_VIDEOS[0].url,
@@ -152,6 +155,8 @@ export default function AdminCatalogModal() {
       gender: prod.gender || 'Unisex',
       price: prod.price || 1999,
       originalPrice: prod.originalPrice || Math.round(prod.price * 1.3),
+      stockQuantity: prod.stockQuantity ?? 25,
+      lowStockThreshold: prod.lowStockThreshold ?? 5,
       badge: prod.badge || 'Featured',
       image: primaryImage,
       videoUrl: prod.videoUrl || '',
@@ -479,105 +484,170 @@ export default function AdminCatalogModal() {
 
         {/* Tab Content Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-          {/* TAB 1: CATALOGUE LIST */}
-          {activeTab === 'catalog' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between text-xs text-slate-400 pb-2">
-                <span>Manage products displayed across Air Force, Army, Navy and fitness categories.</span>
-                <span className="font-mono text-amber-400 font-bold">{products.length} Live Items</span>
-              </div>
+          {/* TAB 1: CATALOGUE & INVENTORY MANAGEMENT */}
+          {activeTab === 'catalog' && (() => {
+            const orderedByProductId = {};
+            for (const ord of orders) {
+              for (const it of ord.items || []) {
+                if (!it.id) continue;
+                orderedByProductId[it.id] = (orderedByProductId[it.id] || 0) + (Number(it.quantity) || 1);
+              }
+            }
 
-              <div className="grid grid-cols-1 gap-3">
-                {products.map(prod => (
-                  <div 
-                    key={prod.id}
-                    className="bg-brand-dark/80 border border-brand-border hover:border-slate-600 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all"
-                  >
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-slate-900 border border-brand-border flex-shrink-0">
-                        <img 
-                          src={prod.image} 
-                          alt={prod.name} 
-                          className="w-full h-full object-cover"
-                        />
-                        {prod.videoUrl && (
-                          <span className="absolute bottom-1 right-1 bg-black/80 text-amber-400 p-1 rounded-md" title="Has product video">
-                            <Video className="w-3 h-3" />
-                          </span>
-                        )}
-                      </div>
+            const totalStockUnits = products.reduce((sum, p) => sum + (Number(p.stockQuantity ?? 25) || 0), 0);
+            const lowStockCount = products.filter(p => {
+              const s = Number(p.stockQuantity ?? 25);
+              const t = Number(p.lowStockThreshold ?? 5);
+              return s > 0 && s <= t;
+            }).length;
+            const outOfStockCount = products.filter(p => Number(p.stockQuantity ?? 25) <= 0).length;
+            const totalUnitsOrdered = products.reduce(
+              (sum, p) => sum + Math.max(Number(p.soldCount ?? 0), orderedByProductId[p.id] || 0),
+              0
+            );
 
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-brand-border">
-                            {prod.sport}
-                          </span>
-                          {prod.badge && (
-                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                              {prod.badge}
-                            </span>
-                          )}
-                          {prod.discount && (
-                            <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400">
-                              {prod.discount}
-                            </span>
-                          )}
-                        </div>
-
-                        <h4 className="font-display text-sm sm:text-base font-bold text-white uppercase truncate">
-                          {prod.name}
-                        </h4>
-
-                        <div className="flex items-center gap-3 text-xs mt-1">
-                          <span className="text-white font-bold font-display">₹{prod.price}</span>
-                          {prod.originalPrice && (
-                            <span className="text-slate-500 line-through">₹{prod.originalPrice}</span>
-                          )}
-                          <span className="text-slate-400 hidden md:inline">
-                            Sizes: {prod.sizes?.join(', ') || 'Standard'}
-                          </span>
-                          <span className="text-slate-400 hidden lg:inline">
-                            Colors: {prod.colors?.map(c => c.name).join(', ') || '1 color'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
-                      {prod.videoUrl && (
-                        <a 
-                          href={prod.videoUrl} 
-                          target="_blank" 
-                          rel="noreferrer"
-                          className="p-2 rounded-xl bg-slate-800 text-amber-400 hover:text-white transition-colors"
-                          title="Preview Video"
-                        >
-                          <Video className="w-4 h-4" />
-                        </a>
-                      )}
-
-                      <button
-                        onClick={() => handleOpenEditForm(prod)}
-                        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 border border-brand-border transition-colors"
-                      >
-                        <Edit3 className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Edit</span>
-                      </button>
-
-                      <button
-                        onClick={() => handleDelete(prod.id, prod.name)}
-                        disabled={deletingId === prod.id}
-                        className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/30 transition-colors disabled:opacity-50"
-                        title="Delete Item"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+            return (
+              <div className="space-y-4">
+                {/* Inventory KPI Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3 bg-brand-dark border border-brand-border rounded-2xl">
+                    <p className="text-[10px] uppercase font-bold text-slate-400">Live Stock Units</p>
+                    <p className="text-xl font-display font-black text-emerald-400 mt-0.5">{totalStockUnits}</p>
                   </div>
-                ))}
+                  <div className="p-3 bg-brand-dark border border-sky-500/30 rounded-2xl">
+                    <p className="text-[10px] uppercase font-bold text-sky-400">Total Units Ordered</p>
+                    <p className="text-xl font-display font-black text-sky-300 mt-0.5">{totalUnitsOrdered}</p>
+                  </div>
+                  <div className="p-3 bg-brand-dark border border-amber-500/30 rounded-2xl">
+                    <p className="text-[10px] uppercase font-bold text-amber-400">Low Stock Alerts</p>
+                    <p className="text-xl font-display font-black text-amber-300 mt-0.5">{lowStockCount}</p>
+                  </div>
+                  <div className="p-3 bg-brand-dark border border-red-500/30 rounded-2xl">
+                    <p className="text-[10px] uppercase font-bold text-red-400">Out of Stock</p>
+                    <p className="text-xl font-display font-black text-red-400 mt-0.5">{outOfStockCount}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-slate-400 pb-1">
+                  <span>Manage products, stock quantities, and ordered unit counts.</span>
+                  <span className="font-mono text-amber-400 font-bold">{products.length} Live Items</span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3">
+                  {products.map(prod => {
+                    const stockQty = Number(prod.stockQuantity ?? 25);
+                    const lowThresh = Number(prod.lowStockThreshold ?? 5);
+                    const orderedUnits = Math.max(Number(prod.soldCount ?? 0), orderedByProductId[prod.id] || 0);
+                    const isOut = stockQty <= 0;
+                    const isLow = stockQty > 0 && stockQty <= lowThresh;
+
+                    return (
+                      <div
+                        key={prod.id}
+                        className="bg-brand-dark/80 border border-brand-border hover:border-slate-600 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all"
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-slate-900 border border-brand-border flex-shrink-0">
+                            <img
+                              src={prod.image}
+                              alt={prod.name}
+                              className="w-full h-full object-cover"
+                            />
+                            {prod.videoUrl && (
+                              <span className="absolute bottom-1 right-1 bg-black/80 text-amber-400 p-1 rounded-md" title="Has product video">
+                                <Video className="w-3 h-3" />
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap mb-1">
+                              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-brand-border">
+                                {prod.sport}
+                              </span>
+                              {prod.badge && (
+                                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                  {prod.badge}
+                                </span>
+                              )}
+                              <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded border ${
+                                isOut
+                                  ? 'bg-red-500/20 text-red-300 border-red-500/40'
+                                  : isLow
+                                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                  : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              }`}>
+                                {isOut ? 'OUT OF STOCK (0)' : isLow ? `LOW STOCK: ${stockQty} LEFT` : `${stockQty} IN STOCK`}
+                              </span>
+                              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                                {orderedUnits} ORDERED
+                              </span>
+                            </div>
+
+                            <h4 className="font-display text-sm sm:text-base font-bold text-white uppercase truncate">
+                              {prod.name}
+                            </h4>
+
+                            <div className="flex items-center gap-3 text-xs mt-1">
+                              <span className="text-white font-bold font-display">₹{prod.price}</span>
+                              {prod.originalPrice && (
+                                <span className="text-slate-500 line-through">₹{prod.originalPrice}</span>
+                              )}
+                              <span className="text-slate-400 hidden md:inline">
+                                Sizes: {prod.sizes?.join(', ') || 'Standard'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0 flex-wrap">
+                          {/* Quick Restock Controls */}
+                          <div className="flex items-center bg-brand-surface border border-brand-border rounded-xl overflow-hidden text-xs">
+                            <button
+                              type="button"
+                              onClick={() => updateProductStock(prod.id, Math.max(0, stockQty - 1)).catch(err => showError(err.message))}
+                              className="px-2.5 py-1.5 hover:bg-slate-800 text-slate-300 font-bold"
+                              title="Decrease stock by 1"
+                            >
+                              -1
+                            </button>
+                            <span className="px-2 font-mono font-bold text-white border-x border-brand-border">
+                              {stockQty}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateProductStock(prod.id, stockQty + 5).catch(err => showError(err.message))}
+                              className="px-2.5 py-1.5 hover:bg-slate-800 text-emerald-400 font-bold"
+                              title="Restock +5 units"
+                            >
+                              +5
+                            </button>
+                          </div>
+
+                          <button
+                            onClick={() => handleOpenEditForm(prod)}
+                            className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-1.5 border border-brand-border transition-colors"
+                          >
+                            <Edit3 className="w-3.5 h-3.5 text-amber-400" />
+                            <span>Edit</span>
+                          </button>
+
+                          <button
+                            onClick={() => handleDelete(prod.id, prod.name)}
+                            disabled={deletingId === prod.id}
+                            className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/30 transition-colors disabled:opacity-50"
+                            title="Delete Item"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* TAB 2: ORDERS & PAYMENTS MANAGEMENT */}
           {activeTab === 'orders' && (() => {
@@ -1068,6 +1138,36 @@ export default function AdminCatalogModal() {
                         {calcDiscountPercent()}% OFF
                       </span>
                     </div>
+                  </div>
+                </div>
+
+                {/* Inventory & Stock Controls */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-brand-border/40">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      Remaining Stock Quantity *
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={formData.stockQuantity ?? 25}
+                      onChange={(e) => setFormData({ ...formData, stockQuantity: Math.max(0, Number(e.target.value)) })}
+                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-sm font-mono text-emerald-400 font-bold focus:outline-none focus:border-amber-400"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      Low Stock Alert Threshold
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={formData.lowStockThreshold ?? 5}
+                      onChange={(e) => setFormData({ ...formData, lowStockThreshold: Math.max(1, Number(e.target.value)) })}
+                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-sm font-mono text-amber-300 focus:outline-none focus:border-amber-400"
+                    />
                   </div>
                 </div>
 

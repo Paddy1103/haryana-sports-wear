@@ -33,7 +33,9 @@ export default function CartDrawer() {
     freeShippingDifference,
     finalTotal,
     totalSavings,
-    setIsCheckoutOpen
+    setIsCheckoutOpen,
+    requireAuth,
+    products
   } = useCart();
 
   const [couponInput, setCouponInput] = useState('');
@@ -48,8 +50,10 @@ export default function CartDrawer() {
   };
 
   const handleProceedToCheckout = () => {
-    setIsCartOpen(false);
-    setIsCheckoutOpen(true);
+    requireAuth(() => {
+      setIsCartOpen(false);
+      setIsCheckoutOpen(true);
+    });
   };
 
   const freeShippingPercent = Math.min(100, Math.round((cartSubtotal / freeShippingThreshold) * 100));
@@ -198,7 +202,13 @@ export default function CartDrawer() {
                         </button>
                         <span className="px-2 font-bold text-white">{item.quantity}</span>
                         <button
-                          onClick={() => updateQuantity(item.itemKey, 1)}
+                          onClick={() => {
+                            const prod = (products || []).find(p => p.id === item.id);
+                            const maxStock = item.isCustom ? 999 : Number(prod?.stockQuantity ?? 25);
+                            if (item.quantity < maxStock) {
+                              updateQuantity(item.itemKey, 1);
+                            }
+                          }}
                           className="px-2 py-1 text-slate-400 hover:text-white font-bold"
                         >
                           +

@@ -18,6 +18,9 @@ create table if not exists public.products (
   reviews_count integer default 1,
   badge text default '',
   in_stock boolean default true,
+  stock_quantity integer default 25,
+  sold_count integer default 0,
+  low_stock_threshold integer default 5,
   featured boolean default false,
   image text not null,
   images jsonb default '[]'::jsonb,
@@ -31,6 +34,11 @@ create table if not exists public.products (
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
+
+-- Safe upgrade if products table already exists
+alter table public.products add column if not exists stock_quantity integer default 25;
+alter table public.products add column if not exists sold_count integer default 0;
+alter table public.products add column if not exists low_stock_threshold integer default 5;
 
 -- 2. Customer Orders Table
 create table if not exists public.orders (

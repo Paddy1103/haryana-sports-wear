@@ -13,6 +13,7 @@ import BulkOrderModal from './components/BulkOrderModal';
 import WishlistModal from './components/WishlistModal';
 import PhoneAuthModal from './components/PhoneAuthModal';
 import AdminCatalogModal from './components/AdminCatalogModal';
+import OrderTrackingModal from './components/OrderTrackingModal';
 import Footer from './components/Footer';
 
 function MainContent() {
@@ -108,6 +109,7 @@ function MainContent() {
       <BulkOrderModal />
       <PhoneAuthModal />
       <AdminCatalogModal />
+      <OrderTrackingModal />
       <WishlistModal 
         isOpen={isWishlistOpen} 
         onClose={() => setIsWishlistOpen(false)} 
