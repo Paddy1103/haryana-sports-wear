@@ -1,0 +1,12 @@
+{
+  "name": "Haryana Sports Wear (Cloud Workspace)",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-20-bullseye",
+  "postCreateCommand": "npm install",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": {
+      "label": "Vite Dev Preview",
+      "onAutoForward": "openBrowser"
+    }
+  }
+}
