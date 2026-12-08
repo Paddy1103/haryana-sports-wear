@@ -116,6 +116,54 @@ export function CartProvider({ children }) {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [latestOrder, setLatestOrder] = useState(null);
+  const [merchantUpiId, setMerchantUpiId] = useState(() => {
+    try {
+      return localStorage.getItem('hsw_merchant_upi_id') || '9416939441@upi';
+    } catch {
+      return '9416939441@upi';
+    }
+  });
+  const [merchantName, setMerchantName] = useState('Haryana Sports Wear');
+
+  const refreshSettings = useCallback(async () => {
+    try {
+      const res = await fetch('/api/settings', { cache: 'no-store' });
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) return;
+      const data = await res.json();
+      if (data.merchantUpiId) {
+        setMerchantUpiId(data.merchantUpiId);
+        try { localStorage.setItem('hsw_merchant_upi_id', data.merchantUpiId); } catch {}
+      }
+      if (data.merchantName) setMerchantName(data.merchantName);
+    } catch {
+      // ignore local fallback
+    }
+  }, []);
+
+  const updateStoreSettings = async (newUpiId, newMerchantName = 'Haryana Sports Wear') => {
+    const cleanUpi = String(newUpiId || '').trim();
+    if (!cleanUpi || !cleanUpi.includes('@')) {
+      throw new Error('Please enter a valid UPI ID (e.g. yourname@okicici or 9416939441@ybl).');
+    }
+
+    if (storageMode === 'supabase') {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': user.adminPin || ''
+        },
+        body: JSON.stringify({ merchantUpiId: cleanUpi, merchantName: newMerchantName })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save UPI settings');
+    }
+
+    setMerchantUpiId(cleanUpi);
+    setMerchantName(newMerchantName);
+    try { localStorage.setItem('hsw_merchant_upi_id', cleanUpi); } catch {}
+  };
 
   // Load live catalog from Vercel /api/products (Supabase)
   const refreshProducts = useCallback(async () => {
@@ -174,7 +222,8 @@ export function CartProvider({ children }) {
 
   useEffect(() => {
     refreshProducts();
-  }, [refreshProducts]);
+    refreshSettings();
+  }, [refreshProducts, refreshSettings]);
 
   useEffect(() => {
     if (storageMode === 'supabase' && user?.role === 'admin' && user?.adminPin) {
@@ -535,9 +584,17 @@ export function CartProvider({ children }) {
   const finalTotal = Math.max(0, cartSubtotal - couponDiscount + shippingCost);
   const totalSavings = (cartOriginalTotal - cartSubtotal) + couponDiscount;
 
-  // Orders
-  const placeOrder = (orderInfo) => {
-    const orderNumber = 'HSW-' + Math.floor(100000 + Math.random() * 900000);
+  // Orders (Prepaid UPI Only)
+  const placeOrder = async (orderInfo) => {
+    const orderNumber = orderInfo.orderNumber || ('HSW-' + Math.floor(100000 + Math.random() * 900000));
+    const paymentDetails = {
+      utrNumber: String(orderInfo.paymentDetails?.utrNumber || '').trim(),
+      payerUpiId: String(orderInfo.paymentDetails?.payerUpiId || '').trim(),
+      merchantUpiId: orderInfo.paymentDetails?.merchantUpiId || merchantUpiId,
+      paidAmount: finalTotal,
+      paidAt: new Date().toISOString()
+    };
+
     const orderData = {
       orderNumber,
       date: new Date().toISOString(),
@@ -548,42 +605,66 @@ export function CartProvider({ children }) {
       shippingCost,
       finalTotal,
       customer: orderInfo.customer,
-      paymentMethod: orderInfo.paymentMethod,
-      paymentStatus: orderInfo.paymentMethod === 'cod' ? 'Pending (COD)' : 'Paid (UPI)',
-      status: 'Confirmed & In Production'
+      paymentMethod: 'upi',
+      paymentStatus: 'Paid (UPI - Pending Verification)',
+      paymentDetails,
+      status: 'Confirmed & Awaiting Payment Check'
     };
+
+    if (storageMode === 'supabase') {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(orderData)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not record order in database.');
+      }
+      const savedOrder = data.order || orderData;
+      setOrders(prev => [savedOrder, ...prev]);
+      setLatestOrder(savedOrder);
+      clearCart();
+      return savedOrder;
+    }
 
     setOrders(prev => [orderData, ...prev]);
     setLatestOrder(orderData);
     clearCart();
-
-    // Persist order to Supabase in production
-    if (storageMode === 'supabase') {
-      fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(orderData)
-      }).catch(err => console.error('Failed to save order to Supabase:', err));
-    }
-
     return orderData;
   };
 
-  const updateOrderStatus = async (orderNumber, newStatus) => {
+  const updateOrderStatus = async (orderNumber, newStatus = null, newPaymentStatus = null) => {
     setOrders(prev =>
-      prev.map(o => (o.orderNumber === orderNumber ? { ...o, status: newStatus } : o))
+      prev.map(o =>
+        o.orderNumber === orderNumber
+          ? {
+              ...o,
+              ...(newStatus ? { status: newStatus } : {}),
+              ...(newPaymentStatus ? { paymentStatus: newPaymentStatus } : {})
+            }
+          : o
+      )
     );
 
     if (storageMode === 'supabase') {
       try {
-        await fetch('/api/orders', {
+        const res = await fetch('/api/orders', {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
             'x-admin-pin': user.adminPin || ''
           },
-          body: JSON.stringify({ orderNumber, status: newStatus })
+          body: JSON.stringify({
+            orderNumber,
+            ...(newStatus ? { status: newStatus } : {}),
+            ...(newPaymentStatus ? { paymentStatus: newPaymentStatus } : {})
+          })
         });
+        const data = await res.json();
+        if (res.ok && data.order) {
+          setOrders(prev => prev.map(o => (o.orderNumber === orderNumber ? data.order : o)));
+        }
       } catch (err) {
         console.error('Failed to update order status in Supabase:', err);
       }
@@ -596,7 +677,11 @@ export function CartProvider({ children }) {
       `${idx + 1}. *${it.name}* (Qty: ${it.quantity}, Size: ${it.size}, Color: ${it.color?.name || 'Standard'}) - ₹${it.price * it.quantity}`
     ).join('%0A');
 
-    const message = `*NEW ORDER RECEIVED - HARYANA SPORTS WEAR*%0A` +
+    const utrLine = order.paymentDetails?.utrNumber
+      ? `*UPI UTR / Ref:* ${encodeURIComponent(order.paymentDetails.utrNumber)}%0A`
+      : '';
+
+    const message = `*NEW PREPAID ORDER - HARYANA SPORTS WEAR*%0A` +
       `----------------------------------------%0A` +
       `*Order ID:* #${order.orderNumber}%0A` +
       `*Customer Name:* ${encodeURIComponent(order.customer.name)}%0A` +
@@ -609,8 +694,9 @@ export function CartProvider({ children }) {
       `*Subtotal:* ₹${order.subtotal}%0A` +
       (order.couponDiscount ? `*Discount:* -₹${order.couponDiscount}%0A` : '') +
       `*Shipping:* ${order.shippingCost === 0 ? 'FREE' : '₹' + order.shippingCost}%0A` +
-      `*TOTAL PAYABLE:* ₹${order.finalTotal}%0A` +
-      `*Payment Mode:* ${order.paymentMethod.toUpperCase()} (${order.paymentStatus})%0A` +
+      `*TOTAL PAID:* ₹${order.finalTotal}%0A` +
+      `*Payment Mode:* PREPAID UPI (${order.paymentStatus})%0A` +
+      utrLine +
       `----------------------------------------%0A` +
       `Facility: Guard room, Near Halwara Airforce station, Ludhiana (141106)`;
 
@@ -672,6 +758,11 @@ export function CartProvider({ children }) {
         setIsCheckoutOpen,
         quickViewProduct,
         setQuickViewProduct,
+
+        // Store Payment Settings
+        merchantUpiId,
+        merchantName,
+        updateStoreSettings,
 
         // Orders
         orders,

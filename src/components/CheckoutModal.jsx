@@ -1,26 +1,25 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   X, 
   CheckCircle2, 
   ShieldCheck, 
-  CreditCard, 
   QrCode, 
-  Banknote, 
   Printer, 
-  Truck, 
   MapPin, 
   Phone, 
   Mail, 
   User, 
   ArrowLeft,
-  Sparkles,
-  Award,
   MessageSquare,
   Send,
-  ExternalLink
+  Copy,
+  Check,
+  Smartphone,
+  AlertCircle
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { useCart, OFFICIAL_PHONE, OFFICIAL_EMAIL } from '../context/CartContext';
+import QRCode from 'qrcode';
+import { useCart, OFFICIAL_PHONE } from '../context/CartContext';
 
 const MILITARY_PINCODES = {
   '141106': { city: 'Halwara, Ludhiana', state: 'Punjab', zone: 'Halwara Air Force Station (Direct Base Depot • Same-Day Dispatch)' },
@@ -43,10 +42,10 @@ export default function CheckoutModal() {
     finalTotal, 
     appliedCoupon,
     placeOrder,
-    latestOrder,
-    setLatestOrder,
     user,
-    sendOrderToWhatsApp
+    sendOrderToWhatsApp,
+    merchantUpiId,
+    merchantName
   } = useCart();
 
   const [step, setStep] = useState('shipping'); // 'shipping', 'payment', 'success'
@@ -70,12 +69,57 @@ export default function CheckoutModal() {
     }
   }, [user]);
 
-  const [paymentMethod, setPaymentMethod] = useState('upi');
-  const [upiId, setUpiId] = useState('hrsportswear@upi');
+  const [draftOrderNumber, setDraftOrderNumber] = useState(() => 'HSW-' + Math.floor(100000 + Math.random() * 900000));
+  const [utrNumber, setUtrNumber] = useState('');
+  const [payerUpiId, setPayerUpiId] = useState('');
+  const [qrDataUrl, setQrDataUrl] = useState('');
+  const [copiedUpi, setCopiedUpi] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [orderReceipt, setOrderReceipt] = useState(null);
 
+  const activeUpiId = merchantUpiId || '9416939441@upi';
+  const activeMerchantName = merchantName || 'Haryana Sports Wear';
+
+  const upiIntentUrl = useMemo(() => {
+    const params = new URLSearchParams({
+      pa: activeUpiId,
+      pn: activeMerchantName,
+      am: String(finalTotal || 0),
+      cu: 'INR',
+      tn: `Order ${draftOrderNumber}`
+    });
+    return `upi://pay?${params.toString()}`;
+  }, [activeUpiId, activeMerchantName, finalTotal, draftOrderNumber]);
+
+  useEffect(() => {
+    if (!isCheckoutOpen || step !== 'payment') return;
+    let cancelled = false;
+    QRCode.toDataURL(upiIntentUrl, {
+      width: 220,
+      margin: 2,
+      color: { dark: '#0f172a', light: '#ffffff' }
+    })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isCheckoutOpen, step, upiIntentUrl]);
+
   if (!isCheckoutOpen) return null;
+
+  const handleCopyUpi = () => {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(activeUpiId).catch(() => {});
+    }
+    setCopiedUpi(true);
+    setTimeout(() => setCopiedUpi(false), 2000);
+  };
 
   const handlePincodeChange = (pin) => {
     const cleanPin = pin.replace(/[^0-9]/g, '').slice(0, 6);
@@ -90,21 +134,35 @@ export default function CheckoutModal() {
 
   const handleNextToPayment = (e) => {
     e.preventDefault();
+    setPaymentError('');
     setStep('payment');
   };
 
-  const handleConfirmOrder = () => {
+  const handleConfirmOrder = async (e) => {
+    if (e) e.preventDefault();
+    setPaymentError('');
+
+    const cleanUtr = utrNumber.trim();
+    if (cleanUtr.length < 8) {
+      setPaymentError('Please complete your UPI payment first and enter the valid Transaction / UTR Reference Number (minimum 8 characters).');
+      return;
+    }
+
     setIsProcessing(true);
-    setTimeout(() => {
-      const order = placeOrder({
+    try {
+      const order = await placeOrder({
+        orderNumber: draftOrderNumber,
         customer: formData,
-        paymentMethod
+        paymentMethod: 'upi',
+        paymentDetails: {
+          utrNumber: cleanUtr,
+          payerUpiId: payerUpiId.trim(),
+          merchantUpiId: activeUpiId
+        }
       });
       setOrderReceipt(order);
-      setIsProcessing(false);
       setStep('success');
 
-      // Trigger celebration confetti
       try {
         confetti({
           particleCount: 120,
@@ -114,7 +172,11 @@ export default function CheckoutModal() {
       } catch (err) {
         console.error(err);
       }
-    }, 1200);
+    } catch (err) {
+      setPaymentError(err.message || 'Could not confirm order. Please try again.');
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const handlePrintInvoice = () => {
@@ -124,6 +186,10 @@ export default function CheckoutModal() {
   const handleClose = () => {
     setIsCheckoutOpen(false);
     setStep('shipping');
+    setUtrNumber('');
+    setPayerUpiId('');
+    setPaymentError('');
+    setDraftOrderNumber('HSW-' + Math.floor(100000 + Math.random() * 900000));
   };
 
   return (
@@ -142,7 +208,7 @@ export default function CheckoutModal() {
             <div>
               <h2 className="font-display text-lg font-bold text-white uppercase tracking-wider">
                 {step === 'shipping' && 'Step 1: Contact & Delivery Address'}
-                {step === 'payment' && 'Step 2: Payment Mode'}
+                {step === 'payment' && 'Step 2: Prepaid UPI Payment (0% Fee)'}
                 {step === 'success' && 'Order Confirmed'}
               </h2>
               <p className="text-[11px] text-amber-400 font-semibold">
@@ -278,163 +344,148 @@ export default function CheckoutModal() {
           </form>
         )}
 
-        {/* STEP 2: PAYMENT MODE */}
+        {/* STEP 2: PREPAID UPI PAYMENT ONLY (NO PAY ON DELIVERY) */}
         {step === 'payment' && (
-          <div className="p-5 sm:p-8 space-y-6">
+          <form onSubmit={handleConfirmOrder} className="p-5 sm:p-8 space-y-5">
             <div className="flex items-center justify-between border-b border-brand-border pb-3">
               <button
+                type="button"
                 onClick={() => setStep('shipping')}
                 className="text-xs text-slate-400 hover:text-white flex items-center gap-1 font-bold"
               >
                 <ArrowLeft className="w-3.5 h-3.5" /> Back to Address
               </button>
-              <span className="text-xs font-bold text-emerald-400">
-                Amount to Pay: ₹{finalTotal.toLocaleString('en-IN')}
-              </span>
+              <div className="text-right">
+                <span className="text-[10px] uppercase tracking-wider text-slate-400 block">
+                  Prepaid Order #{draftOrderNumber}
+                </span>
+                <span className="text-sm font-black text-emerald-400">
+                  Payable: ₹{finalTotal.toLocaleString('en-IN')}
+                </span>
+              </div>
             </div>
 
-            {/* Payment Method Selector */}
-            <div className="grid grid-cols-3 gap-3">
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('upi')}
-                className={`p-3.5 rounded-2xl border text-center transition-all ${
-                  paymentMethod === 'upi'
-                    ? 'border-brand-gold bg-brand-card shadow-lg ring-1 ring-brand-gold'
-                    : 'border-brand-border bg-brand-dark hover:border-slate-600'
-                }`}
-              >
-                <QrCode className="w-6 h-6 mx-auto mb-1 text-amber-400" />
-                <p className="text-xs font-bold text-white">UPI Payment / QR</p>
-                <p className="text-[10px] text-slate-400">GPay, PhonePe, Paytm</p>
-              </button>
+            {paymentError && (
+              <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-2 text-xs text-red-400">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{paymentError}</span>
+              </div>
+            )}
 
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('card')}
-                className={`p-3.5 rounded-2xl border text-center transition-all ${
-                  paymentMethod === 'card'
-                    ? 'border-brand-gold bg-brand-card shadow-lg ring-1 ring-brand-gold'
-                    : 'border-brand-border bg-brand-dark hover:border-slate-600'
-                }`}
-              >
-                <CreditCard className="w-6 h-6 mx-auto mb-1 text-amber-400" />
-                <p className="text-xs font-bold text-white">Debit / Credit Card</p>
-                <p className="text-[10px] text-slate-400">All Indian Banks / RuPay</p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('cod')}
-                className={`p-3.5 rounded-2xl border text-center transition-all ${
-                  paymentMethod === 'cod'
-                    ? 'border-brand-gold bg-brand-card shadow-lg ring-1 ring-brand-gold'
-                    : 'border-brand-border bg-brand-dark hover:border-slate-600'
-                }`}
-              >
-                <Banknote className="w-6 h-6 mx-auto mb-1 text-amber-400" />
-                <p className="text-xs font-bold text-white">Cash on Delivery</p>
-                <p className="text-[10px] text-slate-400">Pay at Delivery / Pickup</p>
-              </button>
-            </div>
-
-            {/* Payment Details Container */}
-            <div className="p-5 bg-brand-dark rounded-2xl border border-brand-border">
-              {paymentMethod === 'upi' && (
-                <div className="space-y-4">
-                  <div className="flex flex-col sm:flex-row items-center gap-6 justify-center text-center sm:text-left">
-                    <div className="p-3 bg-white rounded-2xl shadow-xl flex-shrink-0">
-                      <div className="w-32 h-32 bg-slate-950 p-2 rounded-xl flex flex-col items-center justify-center text-center">
-                        <QrCode className="w-20 h-20 text-white" />
-                        <span className="text-[8px] text-amber-300 font-mono mt-1">HARYANASPORTSWEAR@UPI</span>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="inline-block px-2 py-0.5 bg-amber-500/20 text-amber-300 rounded text-[10px] font-bold">
-                        FAST & SECURE UPI PAYMENT
-                      </div>
-                      <h4 className="text-sm font-bold text-white uppercase font-display">
-                        Scan with Any UPI App
-                      </h4>
-                      <p className="text-xs text-slate-400">
-                        Scan using Google Pay, PhonePe, Paytm or enter your UPI ID:
-                      </p>
-                      <input
-                        type="text"
-                        value={upiId}
-                        onChange={(e) => setUpiId(e.target.value)}
-                        placeholder="yourname@upi"
-                        className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-brand-gold"
-                      />
-                    </div>
-                  </div>
+            {/* 100% Free Prepaid UPI Payment Card */}
+            <div className="p-4 sm:p-5 bg-brand-dark rounded-2xl border border-amber-500/30 space-y-5">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 rounded-lg text-[11px] font-bold">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Advance Payment Required (UPI • 0% Extra Fee)</span>
                 </div>
-              )}
+                <span className="text-[11px] text-slate-400">GPay • PhonePe • Paytm • BHIM</span>
+              </div>
 
-              {paymentMethod === 'card' && (
-                <div className="space-y-3">
-                  <div>
-                    <label className="text-xs text-slate-400 block mb-1">Card Number</label>
-                    <input
-                      type="text"
-                      defaultValue="6521 •••• •••• 9921"
-                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white font-mono"
+              <div className="flex flex-col sm:flex-row items-center gap-5">
+                {/* Scannable Live QR */}
+                <div className="p-3 bg-white rounded-2xl shadow-xl flex-shrink-0 text-center">
+                  {qrDataUrl ? (
+                    <img
+                      src={qrDataUrl}
+                      alt={`UPI QR Code for ₹${finalTotal}`}
+                      className="w-40 h-40 rounded-lg"
                     />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-xs text-slate-400 block mb-1">Expiry (MM/YY)</label>
-                      <input
-                        type="text"
-                        defaultValue="11/29"
-                        className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white font-mono"
-                      />
+                  ) : (
+                    <div className="w-40 h-40 bg-slate-100 rounded-lg flex flex-col items-center justify-center text-slate-700">
+                      <QrCode className="w-16 h-16" />
+                      <span className="text-[10px] font-bold mt-1">Generating QR...</span>
                     </div>
-                    <div>
-                      <label className="text-xs text-slate-400 block mb-1">CVV</label>
-                      <input
-                        type="password"
-                        defaultValue="412"
-                        className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white font-mono"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {paymentMethod === 'cod' && (
-                <div className="text-center py-4 space-y-2">
-                  <Banknote className="w-8 h-8 text-amber-400 mx-auto" />
-                  <h4 className="text-sm font-bold text-white uppercase font-display">
-                    Cash on Delivery
-                  </h4>
-                  <p className="text-xs text-slate-300 max-w-sm mx-auto">
-                    Please keep cash ₹{finalTotal.toLocaleString('en-IN')} ready at the time of delivery to your address in {formData.city || 'Halwara'}.
+                  )}
+                  <p className="text-[10px] font-mono font-bold text-slate-800 mt-1">
+                    Scan & Pay ₹{finalTotal.toLocaleString('en-IN')}
                   </p>
                 </div>
-              )}
+
+                {/* UPI ID & 1-Tap App Launch */}
+                <div className="flex-1 space-y-3 w-full">
+                  <div>
+                    <p className="text-[11px] text-slate-400 uppercase font-bold mb-1">
+                      Official Store UPI ID:
+                    </p>
+                    <div className="flex items-center gap-2 bg-brand-surface border border-brand-border rounded-xl px-3 py-2">
+                      <span className="text-xs sm:text-sm font-mono font-bold text-amber-300 truncate flex-1">
+                        {activeUpiId}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCopyUpi}
+                        className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white flex items-center gap-1 flex-shrink-0"
+                      >
+                        {copiedUpi ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedUpi ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Mobile 1-Tap UPI Intent Button */}
+                  <a
+                    href={upiIntentUrl}
+                    className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-colors"
+                  >
+                    <Smartphone className="w-4 h-4" />
+                    <span>Open UPI App (GPay / PhonePe / Paytm) • ₹{finalTotal.toLocaleString('en-IN')}</span>
+                  </a>
+
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    1. Scan the QR or tap <strong>Open UPI App</strong> to pay <strong>₹{finalTotal.toLocaleString('en-IN')}</strong>.<br />
+                    2. Enter the <strong>UTR / Transaction Reference No.</strong> below to confirm your order.
+                  </p>
+                </div>
+              </div>
+
+              {/* Payment Proof Inputs */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-brand-border/60">
+                <div>
+                  <label className="text-xs font-bold text-amber-300 block mb-1">
+                    UPI UTR / Transaction Ref No. *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={utrNumber}
+                    onChange={(e) => setUtrNumber(e.target.value.toUpperCase())}
+                    placeholder="e.g. 432189012345 (12-digit UTR)"
+                    className="w-full px-3 py-2.5 bg-brand-surface border border-amber-500/50 rounded-xl text-xs text-white font-mono focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-slate-300 block mb-1">
+                    Your UPI ID (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={payerUpiId}
+                    onChange={(e) => setPayerUpiId(e.target.value)}
+                    placeholder="e.g. yourname@okicici"
+                    className="w-full px-3 py-2.5 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-brand-gold"
+                  />
+                </div>
+              </div>
             </div>
 
-            {/* Pay Button */}
+            {/* Confirm Paid Order Button */}
             <button
-              type="button"
+              type="submit"
               disabled={isProcessing}
-              onClick={handleConfirmOrder}
               className="w-full py-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-display text-base uppercase font-bold tracking-wider shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
             >
               {isProcessing ? (
-                <span>Processing Order Dispatch...</span>
+                <span>Recording Prepaid Order...</span>
               ) : (
                 <>
                   <ShieldCheck className="w-5 h-5" />
-                  <span>
-                    {paymentMethod === 'cod' ? 'Confirm Cash on Delivery Order' : `Pay ₹${finalTotal.toLocaleString('en-IN')} & Print Tax Invoice`}
-                  </span>
+                  <span>Confirm Paid Order (₹{finalTotal.toLocaleString('en-IN')}) & View Invoice</span>
                 </>
               )}
             </button>
-          </div>
+          </form>
         )}
 
         {/* STEP 3: ORDER CONFIRMATION & OFFICIAL TAX INVOICE */}
@@ -506,8 +557,11 @@ export default function CheckoutModal() {
                 <div className="text-right">
                   <p className="font-bold text-slate-900 uppercase">Store Facility:</p>
                   <p className="text-slate-700">Guard room, Near Halwara Airforce station, Ludhiana 141106</p>
-                  <p className="text-slate-700">Payment: <strong className="uppercase">{orderReceipt.paymentMethod}</strong></p>
+                  <p className="text-slate-700">Payment: <strong className="uppercase">PREPAID {orderReceipt.paymentMethod}</strong></p>
                   <p className="text-emerald-700 font-bold">Status: {orderReceipt.paymentStatus}</p>
+                  {orderReceipt.paymentDetails?.utrNumber && (
+                    <p className="text-slate-700 font-mono">UTR / Ref: <strong>{orderReceipt.paymentDetails.utrNumber}</strong></p>
+                  )}
                 </div>
               </div>
 

@@ -167,6 +167,7 @@ export function dbRowToOrder(row) {
     customer: row.customer || {},
     paymentMethod: row.payment_method,
     paymentStatus: row.payment_status,
+    paymentDetails: row.payment_details || {},
     status: row.status
   };
 }

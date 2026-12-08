@@ -45,18 +45,56 @@ create table if not exists public.orders (
   customer jsonb not null,
   payment_method text not null,
   payment_status text not null,
+  payment_details jsonb default '{}'::jsonb,
   status text not null default 'Confirmed & In Production',
   created_at timestamptz default now()
+);
+
+-- Safe upgrade if orders table already exists
+alter table public.orders add column if not exists payment_details jsonb default '{}'::jsonb;
+
+-- 2b. Mobile OTP Verification Table (Free server-backed OTP with 5-minute expiry)
+create table if not exists public.otp_codes (
+  id bigint generated always as identity primary key,
+  phone text not null,
+  role text not null default 'customer',
+  otp_code text not null,
+  expires_at timestamptz not null,
+  used boolean default false,
+  created_at timestamptz default now()
+);
+
+-- 2c. Users Table (Customers & Admins logged in via mobile OTP)
+create table if not exists public.users (
+  phone text primary key,
+  name text default 'Customer',
+  role text not null default 'customer',
+  last_login timestamptz default now(),
+  created_at timestamptz default now()
+);
+
+-- 2d. Store Settings Table (Stores Admin-configured Merchant UPI ID, etc.)
+create table if not exists public.store_settings (
+  key text primary key,
+  value text not null,
+  updated_at timestamptz default now()
 );
 
 -- 3. Enable Row Level Security (All reads/writes go via Vercel /api/* using service role key)
 alter table public.products enable row level security;
 alter table public.orders enable row level security;
+alter table public.otp_codes enable row level security;
+alter table public.users enable row level security;
+alter table public.store_settings enable row level security;
 
 -- 3b. Ensure service_role has full schema & table privileges
 grant usage on schema public to service_role;
 grant all privileges on table public.products to service_role;
 grant all privileges on table public.orders to service_role;
+grant all privileges on table public.otp_codes to service_role;
+grant all privileges on table public.users to service_role;
+grant all privileges on table public.store_settings to service_role;
+grant usage, select on all sequences in schema public to service_role;
 
 -- 4. Create Public Storage Bucket for Product Photos & Videos
 insert into storage.buckets (id, name, public, file_size_limit)

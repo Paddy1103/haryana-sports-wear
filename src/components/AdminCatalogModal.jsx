@@ -24,7 +24,13 @@ import {
   FileImage,
   RefreshCw,
   Database,
-  AlertCircle
+  AlertCircle,
+  QrCode,
+  Search,
+  Copy,
+  CheckCircle2,
+  IndianRupee,
+  Settings
 } from 'lucide-react';
 import { useCart, OFFICIAL_PHONE } from '../context/CartContext';
 
@@ -62,10 +68,13 @@ export default function AdminCatalogModal() {
     orders,
     updateOrderStatus,
     logout,
-    setIsAuthModalOpen
+    setIsAuthModalOpen,
+    merchantUpiId,
+    merchantName,
+    updateStoreSettings
   } = useCart();
 
-  const [activeTab, setActiveTab] = useState('catalog'); // 'catalog', 'orders', 'form'
+  const [activeTab, setActiveTab] = useState('catalog'); // 'catalog', 'orders', 'settings', 'form'
   const [editingId, setEditingId] = useState(null);
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
@@ -75,6 +84,12 @@ export default function AdminCatalogModal() {
   const [deletingId, setDeletingId] = useState(null);
   const [imageUploadSource, setImageUploadSource] = useState('file'); // 'file' or 'url'
   const [videoUploadSource, setVideoUploadSource] = useState('file'); // 'file' or 'url'
+  const [orderSearch, setOrderSearch] = useState('');
+  const [paymentFilter, setPaymentFilter] = useState('all'); // 'all' | 'pending' | 'verified'
+  const [copiedUtr, setCopiedUtr] = useState('');
+  const [upiInput, setUpiInput] = useState(merchantUpiId || '9416939441@upi');
+  const [merchantNameInput, setMerchantNameInput] = useState(merchantName || 'Haryana Sports Wear');
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
 
   const imageFileInputRef = useRef(null);
   const videoFileInputRef = useRef(null);
@@ -366,7 +381,10 @@ export default function AdminCatalogModal() {
             </button>
 
             <button
-              onClick={() => setActiveTab('orders')}
+              onClick={() => {
+                setActiveTab('orders');
+                refreshOrders();
+              }}
               className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
                 activeTab === 'orders' 
                   ? 'border-amber-400 text-amber-400' 
@@ -374,7 +392,23 @@ export default function AdminCatalogModal() {
               }`}
             >
               <ShoppingBag className="w-4 h-4" />
-              <span>Customer Orders ({orders.length})</span>
+              <span>Orders & Payments ({orders.length})</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setUpiInput(merchantUpiId || '9416939441@upi');
+                setMerchantNameInput(merchantName || 'Haryana Sports Wear');
+                setActiveTab('settings');
+              }}
+              className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+                activeTab === 'settings'
+                  ? 'border-amber-400 text-amber-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <QrCode className="w-4 h-4" />
+              <span>UPI Settings</span>
             </button>
 
             {activeTab === 'form' && (
@@ -545,128 +579,369 @@ export default function AdminCatalogModal() {
             </div>
           )}
 
-          {/* TAB 2: ORDERS MANAGEMENT */}
-          {activeTab === 'orders' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between text-xs text-slate-400 pb-2">
-                <span>All customer orders placed through the website.</span>
-                <span className="font-mono text-emerald-400 font-bold">{orders.length} Total Orders</span>
-              </div>
+          {/* TAB 2: ORDERS & PAYMENTS MANAGEMENT */}
+          {activeTab === 'orders' && (() => {
+            const totalRevenue = orders.reduce((sum, o) => sum + (Number(o.finalTotal) || 0), 0);
+            const verifiedCount = orders.filter(o => (o.paymentStatus || '').toLowerCase().includes('verified')).length;
+            const pendingCount = orders.length - verifiedCount;
 
-              {orders.length === 0 ? (
-                <div className="py-12 text-center space-y-3 bg-brand-dark/50 rounded-2xl border border-brand-border">
-                  <Package className="w-12 h-12 text-slate-600 mx-auto" />
-                  <h4 className="text-white font-bold uppercase text-sm">No Orders Yet</h4>
-                  <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                    When customers place orders using UPI or Cash on Delivery, order logs and customer details will appear here.
-                  </p>
+            const filteredOrders = orders.filter((ord) => {
+              const isVerified = (ord.paymentStatus || '').toLowerCase().includes('verified');
+              if (paymentFilter === 'pending' && isVerified) return false;
+              if (paymentFilter === 'verified' && !isVerified) return false;
+
+              if (!orderSearch.trim()) return true;
+              const q = orderSearch.toLowerCase();
+              return (
+                (ord.orderNumber || '').toLowerCase().includes(q) ||
+                (ord.customer?.name || '').toLowerCase().includes(q) ||
+                (ord.customer?.phone || '').toLowerCase().includes(q) ||
+                (ord.paymentDetails?.utrNumber || '').toLowerCase().includes(q)
+              );
+            });
+
+            return (
+              <div className="space-y-4">
+                {/* Summary KPI Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3 bg-brand-dark border border-brand-border rounded-2xl">
+                    <p className="text-[10px] uppercase font-bold text-slate-400">Total Orders</p>
+                    <p className="text-xl font-display font-black text-white mt-0.5">{orders.length}</p>
+                  </div>
+                  <div className="p-3 bg-brand-dark border border-emerald-500/30 rounded-2xl">
+                    <p className="text-[10px] uppercase font-bold text-emerald-400">Prepaid Revenue</p>
+                    <p className="text-xl font-display font-black text-emerald-300 mt-0.5">
+                      ₹{totalRevenue.toLocaleString('en-IN')}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-brand-dark border border-amber-500/30 rounded-2xl">
+                    <p className="text-[10px] uppercase font-bold text-amber-400">Pending Payment Check</p>
+                    <p className="text-xl font-display font-black text-amber-300 mt-0.5">{pendingCount}</p>
+                  </div>
+                  <div className="p-3 bg-brand-dark border border-sky-500/30 rounded-2xl">
+                    <p className="text-[10px] uppercase font-bold text-sky-400">Payment Verified</p>
+                    <p className="text-xl font-display font-black text-sky-300 mt-0.5">{verifiedCount}</p>
+                  </div>
                 </div>
-              ) : (
-                <div className="space-y-4">
-                  {orders.map(ord => (
-                    <div 
-                      key={ord.orderNumber}
-                      className="bg-brand-dark/90 border border-brand-border rounded-2xl p-4 space-y-3 shadow-lg"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-brand-border/60">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-amber-400 text-sm">
-                              #{ord.orderNumber}
-                            </span>
-                            <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                              {ord.paymentStatus}
-                            </span>
-                            <span className="text-[10px] uppercase font-bold text-slate-400">
-                              Payment: {ord.paymentMethod.toUpperCase()}
-                            </span>
+
+                {/* Search & Payment Filter Bar */}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+                    <input
+                      type="text"
+                      value={orderSearch}
+                      onChange={(e) => setOrderSearch(e.target.value)}
+                      placeholder="Search by Order #, Customer Name, Phone, or UPI UTR..."
+                      className="w-full pl-9 pr-3 py-2 bg-brand-dark border border-brand-border rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 bg-brand-dark p-1 rounded-xl border border-brand-border text-[11px]">
+                    {[
+                      { id: 'all', label: 'All' },
+                      { id: 'pending', label: 'Pending Check' },
+                      { id: 'verified', label: 'Verified' }
+                    ].map(f => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setPaymentFilter(f.id)}
+                        className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
+                          paymentFilter === f.id
+                            ? 'bg-amber-500 text-slate-950'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {filteredOrders.length === 0 ? (
+                  <div className="py-12 text-center space-y-3 bg-brand-dark/50 rounded-2xl border border-brand-border">
+                    <Package className="w-12 h-12 text-slate-600 mx-auto" />
+                    <h4 className="text-white font-bold uppercase text-sm">
+                      {orders.length === 0 ? 'No Orders Yet' : 'No Matching Orders'}
+                    </h4>
+                    <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                      When customers place prepaid UPI orders, full order items and UTR payment verification details will appear here.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {filteredOrders.map(ord => {
+                      const isPaymentVerified = (ord.paymentStatus || '').toLowerCase().includes('verified');
+                      const utr = ord.paymentDetails?.utrNumber;
+                      return (
+                        <div
+                          key={ord.orderNumber}
+                          className="bg-brand-dark/90 border border-brand-border rounded-2xl p-4 space-y-3 shadow-lg"
+                        >
+                          {/* Top Order Header */}
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-brand-border/60">
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-mono font-bold text-amber-400 text-sm">
+                                  #{ord.orderNumber}
+                                </span>
+                                <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${
+                                  isPaymentVerified
+                                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                                    : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                                }`}>
+                                  {ord.paymentStatus}
+                                </span>
+                                <span className="text-[10px] uppercase font-bold text-slate-400">
+                                  PREPAID {(ord.paymentMethod || 'UPI').toUpperCase()}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-400 mt-0.5">
+                                Placed on {new Date(ord.date).toLocaleString('en-IN')}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <label className="text-xs text-slate-400">Order Status:</label>
+                              <select
+                                value={ord.status}
+                                onChange={(e) => updateOrderStatus(ord.orderNumber, e.target.value, null)}
+                                className="bg-brand-surface border border-brand-border rounded-lg text-xs text-white px-2.5 py-1 focus:outline-none focus:border-amber-400"
+                              >
+                                <option value="Confirmed & Awaiting Payment Check">Confirmed & Awaiting Payment Check</option>
+                                <option value="Confirmed & Processing">Confirmed & Processing</option>
+                                <option value="Dispatched from Halwara">Dispatched from Halwara</option>
+                                <option value="Out for Delivery">Out for Delivery</option>
+                                <option value="Delivered">Delivered</option>
+                              </select>
+                            </div>
                           </div>
-                          <p className="text-[11px] text-slate-400 mt-0.5">
-                            Placed on {new Date(ord.date).toLocaleString('en-IN')}
-                          </p>
-                        </div>
 
-                        <div className="flex items-center gap-2">
-                          <label className="text-xs text-slate-400">Status:</label>
-                          <select
-                            value={ord.status}
-                            onChange={(e) => updateOrderStatus(ord.orderNumber, e.target.value)}
-                            className="bg-brand-surface border border-brand-border rounded-lg text-xs text-white px-2.5 py-1 focus:outline-none focus:border-amber-400"
-                          >
-                            <option value="Confirmed & Processing">Confirmed & Processing</option>
-                            <option value="Dispatched from Halwara">Dispatched from Halwara</option>
-                            <option value="Out for Delivery">Out for Delivery</option>
-                            <option value="Delivered">Delivered</option>
-                          </select>
-                        </div>
-                      </div>
+                          {/* Payment Verification Panel */}
+                          <div className={`p-3 rounded-xl border ${
+                            isPaymentVerified
+                              ? 'bg-emerald-500/5 border-emerald-500/30'
+                              : 'bg-amber-500/10 border-amber-500/30'
+                          } space-y-2.5`}>
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <IndianRupee className="w-4 h-4 text-emerald-400" />
+                                <span className="text-xs font-bold uppercase tracking-wider text-white">
+                                  Payment Details • ₹{Number(ord.finalTotal || 0).toLocaleString('en-IN')}
+                                </span>
+                              </div>
 
-                      {/* Customer Info */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-brand-surface/60 p-3 rounded-xl border border-brand-border/40">
-                        <div>
-                          <span className="text-slate-400 block text-[10px] uppercase font-bold">Customer Name</span>
-                          <p className="text-white font-semibold">{ord.customer.name}</p>
-                          <p className="text-amber-400 font-mono font-bold">📞 {ord.customer.phone}</p>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block text-[10px] uppercase font-bold">Email (Optional)</span>
-                          <p className="text-slate-300">{ord.customer.email || 'Not Provided'}</p>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block text-[10px] uppercase font-bold">Delivery Address</span>
-                          <p className="text-slate-300 line-clamp-2">
-                            {ord.customer.address}, {ord.customer.city} ({ord.customer.pincode})
-                          </p>
-                        </div>
-                      </div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <select
+                                  value={ord.paymentStatus}
+                                  onChange={(e) => updateOrderStatus(ord.orderNumber, null, e.target.value)}
+                                  className="bg-brand-surface border border-brand-border rounded-lg text-[11px] font-bold text-white px-2 py-1 focus:outline-none focus:border-amber-400"
+                                >
+                                  <option value="Paid (UPI - Pending Verification)">Pending Verification</option>
+                                  <option value="Payment Verified (Paid)">Payment Verified (Paid)</option>
+                                  <option value="Payment Issue / On Hold">Payment Issue / On Hold</option>
+                                  <option value="Refunded">Refunded</option>
+                                </select>
 
-                      {/* Order Items */}
-                      <div className="divide-y divide-brand-border/40">
-                        {ord.items.map((it, idx) => (
-                          <div key={idx} className="py-2 flex items-center justify-between text-xs">
-                            <div className="flex items-center gap-2">
-                              <img src={it.image} alt="" className="w-8 h-8 rounded object-cover bg-slate-800" />
-                              <div>
-                                <p className="font-semibold text-white">{it.name}</p>
-                                <p className="text-[10px] text-slate-400">
-                                  Size: <span className="text-amber-300 font-bold">{it.size}</span> | Color: {it.color?.name || 'Standard'} | Qty: {it.quantity}
-                                </p>
+                                {!isPaymentVerified && (
+                                  <button
+                                    type="button"
+                                    onClick={() => updateOrderStatus(ord.orderNumber, 'Confirmed & Processing', 'Payment Verified (Paid)')}
+                                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1 shadow"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    <span>Verify Payment</span>
+                                  </button>
+                                )}
                               </div>
                             </div>
-                            <span className="font-mono font-bold text-white">
-                              ₹{it.price * it.quantity}
-                            </span>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                              <div className="bg-brand-surface/80 px-3 py-2 rounded-lg border border-brand-border/50">
+                                <span className="text-[10px] uppercase text-slate-400 font-bold block">UPI UTR / Ref No.</span>
+                                <div className="flex items-center justify-between gap-1 mt-0.5">
+                                  <span className="font-mono font-bold text-amber-300 truncate">
+                                    {utr || 'Not Recorded'}
+                                  </span>
+                                  {utr && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (navigator.clipboard) navigator.clipboard.writeText(utr).catch(() => {});
+                                        setCopiedUtr(ord.orderNumber);
+                                        setTimeout(() => setCopiedUtr(''), 1500);
+                                      }}
+                                      className="text-slate-400 hover:text-white"
+                                      title="Copy UTR"
+                                    >
+                                      {copiedUtr === ord.orderNumber ? (
+                                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                      ) : (
+                                        <Copy className="w-3.5 h-3.5" />
+                                      )}
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="bg-brand-surface/80 px-3 py-2 rounded-lg border border-brand-border/50">
+                                <span className="text-[10px] uppercase text-slate-400 font-bold block">Payer UPI ID</span>
+                                <span className="font-mono text-slate-200 truncate block mt-0.5">
+                                  {ord.paymentDetails?.payerUpiId || 'Paid via QR / UPI App'}
+                                </span>
+                              </div>
+
+                              <div className="bg-brand-surface/80 px-3 py-2 rounded-lg border border-brand-border/50">
+                                <span className="text-[10px] uppercase text-slate-400 font-bold block">Store UPI Receiver</span>
+                                <span className="font-mono text-emerald-300 truncate block mt-0.5">
+                                  {ord.paymentDetails?.merchantUpiId || merchantUpiId}
+                                </span>
+                              </div>
+                            </div>
                           </div>
-                        ))}
-                      </div>
 
-                      {/* Summary & WhatsApp Actions */}
-                      <div className="pt-2 border-t border-brand-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="text-xs">
-                          <span className="text-slate-400">Total Order Value: </span>
-                          <span className="text-base font-bold text-amber-400 font-display">
-                            ₹{ord.finalTotal}
-                          </span>
-                        </div>
+                          {/* Customer Info */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-brand-surface/60 p-3 rounded-xl border border-brand-border/40">
+                            <div>
+                              <span className="text-slate-400 block text-[10px] uppercase font-bold">Customer Name</span>
+                              <p className="text-white font-semibold">{ord.customer.name}</p>
+                              <p className="text-amber-400 font-mono font-bold">📞 {ord.customer.phone}</p>
+                            </div>
+                            <div>
+                              <span className="text-slate-400 block text-[10px] uppercase font-bold">Email (Optional)</span>
+                              <p className="text-slate-300">{ord.customer.email || 'Not Provided'}</p>
+                            </div>
+                            <div>
+                              <span className="text-slate-400 block text-[10px] uppercase font-bold">Delivery Address</span>
+                              <p className="text-slate-300">
+                                {ord.customer.address}, {ord.customer.city} ({ord.customer.pincode})
+                              </p>
+                            </div>
+                          </div>
 
-                        <div className="flex items-center gap-2">
-                          {/* Chat with customer on WhatsApp */}
-                          <a
-                            href={`https://wa.me/91${ord.customer.phone.replace(/[^0-9]/g, '')}?text=Hello%20${encodeURIComponent(ord.customer.name)},%20regarding%20your%20order%20%23${ord.orderNumber}%20from%20Haryana%20Sports%20Wear,%20Halwara:`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-colors"
-                          >
-                            <MessageSquare className="w-3.5 h-3.5" />
-                            <span>WhatsApp Customer</span>
-                          </a>
+                          {/* Order Items */}
+                          <div className="divide-y divide-brand-border/40">
+                            {ord.items.map((it, idx) => (
+                              <div key={idx} className="py-2 flex items-center justify-between text-xs">
+                                <div className="flex items-center gap-2">
+                                  <img src={it.image} alt="" className="w-8 h-8 rounded object-cover bg-slate-800" />
+                                  <div>
+                                    <p className="font-semibold text-white">{it.name}</p>
+                                    <p className="text-[10px] text-slate-400">
+                                      Size: <span className="text-amber-300 font-bold">{it.size}</span> | Color: {it.color?.name || 'Standard'} | Qty: {it.quantity}
+                                    </p>
+                                  </div>
+                                </div>
+                                <span className="font-mono font-bold text-white">
+                                  ₹{it.price * it.quantity}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Summary & WhatsApp Actions */}
+                          <div className="pt-2 border-t border-brand-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="text-xs space-x-3 text-slate-400">
+                              <span>Subtotal: <strong className="text-slate-200">₹{ord.subtotal}</strong></span>
+                              {ord.couponDiscount > 0 && (
+                                <span>Discount: <strong className="text-emerald-400">-₹{ord.couponDiscount}</strong></span>
+                              )}
+                              <span>Shipping: <strong className="text-slate-200">{ord.shippingCost === 0 ? 'FREE' : `₹${ord.shippingCost}`}</strong></span>
+                              <span>Total Paid: <strong className="text-base font-bold text-amber-400 font-display">₹{ord.finalTotal}</strong></span>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <a
+                                href={`https://wa.me/91${(ord.customer.phone || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello ${ord.customer.name}, update on your Haryana Sports Wear Order #${ord.orderNumber} (₹${ord.finalTotal}): Payment Status - ${ord.paymentStatus} | Order Status - ${ord.status}.`)}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-colors"
+                              >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                                <span>WhatsApp Customer</span>
+                              </a>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  ))}
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* TAB 2B: UPI PAYMENT SETTINGS */}
+          {activeTab === 'settings' && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setIsSavingSettings(true);
+                setErrorMessage('');
+                try {
+                  await updateStoreSettings(upiInput, merchantNameInput);
+                  showSuccess(`Saved Store UPI ID (${upiInput})! All customers will now pay to this UPI ID.`);
+                } catch (err) {
+                  showError(err.message || 'Could not save UPI settings.');
+                } finally {
+                  setIsSavingSettings(false);
+                }
+              }}
+              className="max-w-lg mx-auto bg-brand-dark/90 p-6 rounded-2xl border border-brand-border space-y-5"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center">
+                  <Settings className="w-5 h-5" />
                 </div>
-              )}
-            </div>
+                <div>
+                  <h3 className="font-display font-bold text-base text-white uppercase">
+                    Direct UPI Payment Settings (0% Fee)
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Payments go straight to your bank account via GPay, PhonePe, Paytm, or BHIM with zero gateway charges.
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                  Your Official Store UPI ID *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={upiInput}
+                  onChange={(e) => setUpiInput(e.target.value)}
+                  placeholder="e.g. 9416939441@ybl or yourname@okicici"
+                  className="w-full px-3.5 py-2.5 bg-brand-surface border border-amber-500/50 rounded-xl text-sm font-mono text-amber-300 focus:outline-none focus:border-amber-400"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Check your GPay / PhonePe / Paytm / Bank app for your exact UPI ID so QR scans credit directly to you.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                  Display Business Name on UPI Apps
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={merchantNameInput}
+                  onChange={(e) => setMerchantNameInput(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-brand-surface border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-amber-400"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={isSavingSettings}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-yellow-400 hover:to-amber-300 text-slate-950 font-display font-extrabold uppercase tracking-wider text-xs flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
+              >
+                <Check className="w-4 h-4" />
+                <span>{isSavingSettings ? 'Saving UPI Settings...' : 'Save Live Store UPI ID'}</span>
+              </button>
+            </form>
           )}
 
           {/* TAB 3: ADD / EDIT PRODUCT FORM */}

@@ -39,6 +39,16 @@ export default async function handler(req, res) {
     const body = await readJsonBody(req);
 
     if (req.method === 'POST') {
+      const paymentMethod = String(body.paymentMethod || 'upi').toLowerCase();
+      if (paymentMethod === 'cod') {
+        return res.status(400).json({ error: 'Pay on Delivery is disabled. Prepaid UPI payment is required.' });
+      }
+
+      const paymentDetails = body.paymentDetails || {};
+      if (!String(paymentDetails.utrNumber || '').trim()) {
+        return res.status(400).json({ error: 'UPI Transaction / UTR Reference Number is required.' });
+      }
+
       const orderRow = {
         order_number: body.orderNumber,
         date: body.date || new Date().toISOString(),
@@ -49,16 +59,29 @@ export default async function handler(req, res) {
         shipping_cost: Number(body.shippingCost || 0),
         final_total: Number(body.finalTotal || 0),
         customer: body.customer || {},
-        payment_method: body.paymentMethod || 'upi',
-        payment_status: body.paymentStatus || 'Paid (UPI)',
-        status: body.status || 'Confirmed & In Production'
+        payment_method: 'upi',
+        payment_status: body.paymentStatus || 'Paid (UPI - Pending Verification)',
+        payment_details: paymentDetails,
+        status: body.status || 'Confirmed & Awaiting Payment Check'
       };
 
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('orders')
         .insert([orderRow])
         .select('*')
         .single();
+
+      // Graceful fallback if orders table hasn't had payment_details column added yet
+      if (error && /payment_details/i.test(error.message || '')) {
+        const { payment_details, ...fallbackRow } = orderRow;
+        const retry = await supabase
+          .from('orders')
+          .insert([fallbackRow])
+          .select('*')
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (error) throw error;
       return res.status(201).json({ configured: true, order: dbRowToOrder(data) });
@@ -69,14 +92,18 @@ export default async function handler(req, res) {
         return res.status(401).json({ error: 'Unauthorized: Admin PIN required' });
       }
 
-      const { orderNumber, status } = body;
-      if (!orderNumber || !status) {
-        return res.status(400).json({ error: 'orderNumber and status are required' });
+      const { orderNumber, status, paymentStatus } = body;
+      if (!orderNumber || (!status && !paymentStatus)) {
+        return res.status(400).json({ error: 'orderNumber and status or paymentStatus are required' });
       }
+
+      const updates = {};
+      if (status) updates.status = status;
+      if (paymentStatus) updates.payment_status = paymentStatus;
 
       const { data, error } = await supabase
         .from('orders')
-        .update({ status })
+        .update(updates)
         .eq('order_number', orderNumber)
         .select('*')
         .single();

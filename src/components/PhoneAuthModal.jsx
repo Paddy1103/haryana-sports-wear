@@ -1,139 +1,187 @@
 import React, { useState } from 'react';
-import { 
-  X, 
-  Phone, 
-  ShieldCheck, 
-  KeyRound, 
-  ArrowRight, 
-  CheckCircle2, 
-  Lock, 
-  User, 
-  Sparkles,
-  HelpCircle,
-  AlertCircle
+import {
+  X,
+  Phone,
+  ShieldCheck,
+  KeyRound,
+  ArrowRight,
+  Lock,
+  User,
+  AlertCircle,
+  MessageSquare,
+  RefreshCw
 } from 'lucide-react';
 import { useCart, OFFICIAL_PHONE } from '../context/CartContext';
 
 export default function PhoneAuthModal() {
-  const { 
-    isAuthModalOpen, 
-    setIsAuthModalOpen, 
-    loginWithPhone, 
-    user 
+  const {
+    isAuthModalOpen,
+    setIsAuthModalOpen,
+    loginWithPhone
   } = useCart();
 
-  const [step, setStep] = useState('phone'); // 'phone', 'otp'
+  const [loginRole, setLoginRole] = useState('customer'); // 'customer' | 'admin'
+  const [step, setStep] = useState('phone'); // 'phone' | 'otp'
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
-  const [otp, setOtp] = useState('');
-  const [isAdminMode, setIsAdminMode] = useState(false);
   const [adminPin, setAdminPin] = useState('');
+  const [otp, setOtp] = useState('');
+  const [generatedOtpPreview, setGeneratedOtpPreview] = useState('');
+  const [challengeData, setChallengeData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   if (!isAuthModalOpen) return null;
 
+  const cleanPhoneDigits = phone.replace(/[^0-9]/g, '').slice(-10);
+
   const handleClose = () => {
     setIsAuthModalOpen(false);
     setStep('phone');
+    setOtp('');
+    setGeneratedOtpPreview('');
+    setChallengeData(null);
     setError('');
   };
 
-  const cleanPhoneDigits = phone.replace(/[^0-9]/g, '');
+  const handleSwitchRole = (role) => {
+    setLoginRole(role);
+    setStep('phone');
+    setOtp('');
+    setGeneratedOtpPreview('');
+    setChallengeData(null);
+    setError('');
+  };
 
-  const verifyAdminPin = async (pinToCheck) => {
-    const trimmed = String(pinToCheck || '').trim();
-    if (!trimmed) {
-      return { ok: false, error: 'Please enter the Admin Security PIN.' };
-    }
-    try {
-      const res = await fetch('/api/admin-auth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: cleanPhoneDigits, pin: trimmed })
-      });
-      const contentType = res.headers.get('content-type') || '';
-      if (contentType.includes('application/json')) {
-        const data = await res.json();
-        return { ok: Boolean(res.ok && data.ok), error: data.error || 'Incorrect Admin Security PIN.' };
+  const requestOtpFromServer = async () => {
+    const res = await fetch('/api/otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'send',
+        phone: cleanPhoneDigits,
+        role: loginRole,
+        name: name.trim(),
+        adminPin: loginRole === 'admin' ? adminPin.trim() : ''
+      })
+    });
+
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Could not generate OTP.');
       }
-    } catch {
-      // Fallback to local demo PIN check when running plain Vite dev server
+      return data;
     }
-    return trimmed === '9416'
-      ? { ok: true }
-      : { ok: false, error: 'Incorrect Admin Security PIN. (Default demo PIN is 9416)' };
+
+    // Local plain Vite dev fallback (no Vercel serverless running)
+    if (loginRole === 'admin' && adminPin.trim() !== '9416') {
+      throw new Error('Incorrect Admin Security PIN.');
+    }
+    const localCode = String(Math.floor(100000 + Math.random() * 900000));
+    return {
+      ok: true,
+      delivery: 'free-instant',
+      otpPreview: localCode,
+      challengeToken: 'local-' + localCode,
+      expiresAt: Date.now() + 5 * 60 * 1000
+    };
   };
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
     setError('');
 
-    if (cleanPhoneDigits.length < 10) {
+    if (cleanPhoneDigits.length !== 10) {
       setError('Please enter a valid 10-digit mobile number.');
       return;
     }
 
-    const wantsAdmin = isAdminMode || cleanPhoneDigits === OFFICIAL_PHONE;
-    if (wantsAdmin) {
-      setLoading(true);
-      const pinCheck = await verifyAdminPin(adminPin);
-      if (!pinCheck.ok) {
-        setError(pinCheck.error);
-        setLoading(false);
-        return;
-      }
+    if (loginRole === 'admin' && !adminPin.trim()) {
+      setError('Please enter your Admin Security PIN.');
+      return;
     }
 
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const data = await requestOtpFromServer();
+      setChallengeData({
+        challengeToken: data.challengeToken,
+        expiresAt: data.expiresAt
+      });
+      setGeneratedOtpPreview(data.otpPreview || '');
+      setOtp('');
       setStep('otp');
-      setOtp('123456');
-    }, 350);
+    } catch (err) {
+      setError(err.message || 'Failed to send OTP.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     setError('');
 
-    if (otp.trim() !== '123456' && otp.trim().length !== 6) {
-      setError('Invalid OTP code. Please enter 123456 for testing.');
+    const cleanOtp = otp.replace(/[^0-9]/g, '');
+    if (cleanOtp.length !== 6) {
+      setError('Please enter the 6-digit OTP code.');
       return;
     }
 
-    const isOfficialAdmin = (cleanPhoneDigits === OFFICIAL_PHONE || isAdminMode) && Boolean(adminPin.trim());
     setLoading(true);
+    try {
+      const res = await fetch('/api/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify',
+          phone: cleanPhoneDigits,
+          role: loginRole,
+          otp: cleanOtp,
+          name: name.trim(),
+          adminPin: loginRole === 'admin' ? adminPin.trim() : '',
+          challengeToken: challengeData?.challengeToken,
+          expiresAt: challengeData?.expiresAt
+        })
+      });
 
-    if (isOfficialAdmin) {
-      const pinCheck = await verifyAdminPin(adminPin);
-      if (!pinCheck.ok) {
-        setLoading(false);
-        setStep('phone');
-        setError(pinCheck.error);
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Invalid or expired OTP.');
+        }
+
+        const isAdminUser = data.user?.role === 'admin';
+        loginWithPhone(
+          data.user.phone,
+          data.user.name,
+          isAdminUser,
+          isAdminUser ? adminPin.trim() : ''
+        );
+        handleClose();
         return;
       }
-    }
 
-    setTimeout(() => {
-      setLoading(false);
-      loginWithPhone(cleanPhoneDigits, name, isOfficialAdmin, isOfficialAdmin ? adminPin.trim() : '');
+      // Local plain Vite dev fallback
+      if (cleanOtp !== generatedOtpPreview) {
+        throw new Error('Incorrect OTP code. Please check the generated 6-digit code.');
+      }
+      const isAdminUser = loginRole === 'admin';
+      loginWithPhone(cleanPhoneDigits, name.trim(), isAdminUser, isAdminUser ? adminPin.trim() : '');
       handleClose();
-    }, 350);
-  };
-
-  const handleQuickAdminLogin = () => {
-    setPhone(OFFICIAL_PHONE);
-    setName('Station Commander / Admin');
-    setIsAdminMode(true);
-    setAdminPin('9416');
-    setStep('otp');
-    setOtp('123456');
+    } catch (err) {
+      setError(err.message || 'Verification failed.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-fadeIn">
-      <div 
+      <div
         className="relative bg-brand-surface border border-brand-border rounded-3xl max-w-md w-full overflow-hidden shadow-2xl animate-scaleUp"
         onClick={(e) => e.stopPropagation()}
       >
@@ -143,33 +191,47 @@ export default function PhoneAuthModal() {
             <ShieldCheck className="w-6 h-6 text-slate-950" />
             <div>
               <h3 className="font-extrabold text-base tracking-wide uppercase">
-                {isAdminMode ? 'Admin Portal Login' : 'Customer & Buyer Login'}
+                {loginRole === 'admin' ? 'Admin Mobile OTP Login' : 'User Mobile OTP Login'}
               </h3>
               <p className="text-[11px] font-sans font-semibold text-slate-900 tracking-normal">
                 Haryana Sports Wear • Halwara, Ludhiana
               </p>
             </div>
           </div>
-          <button 
+          <button
             onClick={handleClose}
             className="p-1.5 rounded-full hover:bg-black/10 transition-colors"
+            aria-label="Close Login Modal"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Demo Fast-Track Banner */}
-        <div className="bg-slate-900/90 border-b border-brand-border px-6 py-2.5 text-xs flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-amber-400 font-medium">
-            <Sparkles className="w-4 h-4 text-amber-400 flex-shrink-0" />
-            <span className="text-[11px]">Testing Mode: Use test OTP <strong>123456</strong></span>
-          </div>
+        {/* Role Selector Tabs: User vs Admin */}
+        <div className="grid grid-cols-2 bg-slate-900 border-b border-brand-border p-1.5 gap-1.5">
           <button
             type="button"
-            onClick={handleQuickAdminLogin}
-            className="text-[11px] bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 px-2 py-0.5 rounded border border-amber-500/40 font-bold transition-colors whitespace-nowrap"
+            onClick={() => handleSwitchRole('customer')}
+            className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              loginRole === 'customer'
+                ? 'bg-amber-500 text-slate-950 shadow'
+                : 'text-slate-400 hover:text-white'
+            }`}
           >
-            1-Click Admin Fill
+            <User className="w-3.5 h-3.5" />
+            <span>Customer / User</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSwitchRole('admin')}
+            className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+              loginRole === 'admin'
+                ? 'bg-amber-500 text-slate-950 shadow'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Store Admin</span>
           </button>
         </div>
 
@@ -198,82 +260,68 @@ export default function PhoneAuthModal() {
                     maxLength={10}
                     value={phone}
                     onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, ''))}
-                    placeholder="9416939441"
+                    placeholder={loginRole === 'admin' ? OFFICIAL_PHONE : 'Enter 10-digit mobile'}
                     className="w-full pl-14 pr-4 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-white font-mono text-sm tracking-wider focus:outline-none focus:border-amber-400 transition-colors"
                     required
                     autoFocus
                   />
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Store Contact: <span className="text-amber-400 font-mono font-bold">9416939441</span>
-                </p>
               </div>
 
-              {/* Name Input */}
-              <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
-                  Full Name (Optional)
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Rahul Sharma"
-                    className="w-full pl-10 pr-4 py-2 bg-brand-dark border border-brand-border rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
-                  />
-                </div>
-              </div>
-
-              {/* Admin Mode Toggle */}
-              <div className="pt-2 border-t border-brand-border/60">
-                <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={isAdminMode || cleanPhoneDigits === OFFICIAL_PHONE}
-                    onChange={(e) => setIsAdminMode(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-700 text-amber-500 focus:ring-amber-400 bg-slate-900"
-                  />
-                  <span className="text-xs text-slate-300 font-medium">
-                    Log in as Administrator
-                  </span>
-                </label>
-
-                {(isAdminMode || cleanPhoneDigits === OFFICIAL_PHONE) && (
-                  <div className="mt-3 p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-[11px] font-bold text-amber-300 uppercase">
-                        Admin Security PIN *
-                      </label>
-                      <span className="text-[10px] text-slate-400">Default PIN: 9416</span>
-                    </div>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 absolute left-3 top-2.5 text-amber-400" />
-                      <input
-                        type="password"
-                        value={adminPin}
-                        onChange={(e) => setAdminPin(e.target.value)}
-                        placeholder="Enter 9416"
-                        maxLength={6}
-                        className="w-full pl-9 pr-3 py-1.5 bg-brand-dark border border-amber-500/50 rounded-lg text-xs text-white font-mono"
-                      />
-                    </div>
+              {/* Optional Name for User */}
+              {loginRole === 'customer' && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                    Your Name (Optional)
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Rahul Sharma"
+                      className="w-full pl-10 pr-4 py-2 bg-brand-dark border border-brand-border rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                    />
                   </div>
-                )}
-              </div>
+                </div>
+              )}
 
-              {/* Submit Button */}
+              {/* Admin PIN when Admin tab is active */}
+              {loginRole === 'admin' && (
+                <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-1.5">
+                  <label className="text-[11px] font-bold text-amber-300 uppercase block">
+                    Admin Security PIN *
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 absolute left-3 top-2.5 text-amber-400" />
+                    <input
+                      type="password"
+                      value={adminPin}
+                      onChange={(e) => setAdminPin(e.target.value)}
+                      placeholder="Enter Admin Security PIN"
+                      maxLength={8}
+                      required
+                      className="w-full pl-9 pr-3 py-2 bg-brand-dark border border-amber-500/50 rounded-lg text-xs text-white font-mono focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                  <p className="text-[10px] text-slate-400">
+                    PIN is verified on the server before issuing your Admin login OTP.
+                  </p>
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-2 py-3 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-yellow-600 hover:to-amber-500 text-slate-950 font-display font-extrabold uppercase tracking-wider rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 active:scale-98 transition-all disabled:opacity-50"
+                className="w-full py-3 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-yellow-600 hover:to-amber-500 text-slate-950 font-display font-extrabold uppercase tracking-wider rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-50"
               >
                 {loading ? (
-                  <span>Sending Verification Code...</span>
+                  <span>Generating Mobile OTP...</span>
                 ) : (
                   <>
-                    <span>Proceed to Verification</span>
+                    <Phone className="w-4 h-4" />
+                    <span>Send 6-Digit Mobile OTP</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
@@ -289,29 +337,63 @@ export default function PhoneAuthModal() {
                   Verify Mobile OTP
                 </h4>
                 <p className="text-xs text-slate-400">
-                  Enter the 6-digit passcode sent to <strong className="text-white font-mono">+91 {cleanPhoneDigits}</strong>
+                  Verifying <strong className="text-white font-mono">+91 {cleanPhoneDigits}</strong> ({loginRole === 'admin' ? 'Admin' : 'Customer'})
                 </p>
               </div>
+
+              {/* Free Instant OTP Card (Zero SMS cost) */}
+              {generatedOtpPreview && (
+                <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-center space-y-1.5">
+                  <p className="text-[10px] uppercase tracking-wider font-bold text-emerald-300">
+                    Free Instant Verification Code (Valid 5 mins)
+                  </p>
+                  <p className="text-xl font-mono font-black tracking-[0.3em] text-white">
+                    {generatedOtpPreview}
+                  </p>
+                  <div className="flex items-center justify-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setOtp(generatedOtpPreview)}
+                      className="text-[11px] font-bold text-amber-300 hover:underline"
+                    >
+                      Auto-fill Code
+                    </button>
+                    <span className="text-slate-600">•</span>
+                    <a
+                      href={`https://wa.me/91${cleanPhoneDigits}?text=${encodeURIComponent(`Your Haryana Sports Wear verification OTP is ${generatedOtpPreview} (valid for 5 minutes).`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] font-bold text-emerald-400 hover:underline inline-flex items-center gap-1"
+                    >
+                      <MessageSquare className="w-3 h-3" />
+                      <span>Send to WhatsApp</span>
+                    </a>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <input
                   type="text"
+                  inputMode="numeric"
                   maxLength={6}
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ''))}
-                  placeholder="123456"
+                  placeholder="Enter 6-digit OTP"
                   className="w-full text-center py-3 bg-brand-dark border-2 border-amber-500/50 rounded-xl text-white font-mono text-2xl font-bold tracking-[0.4em] focus:outline-none focus:border-amber-400"
                   required
                   autoFocus
                 />
                 <div className="flex items-center justify-between mt-2 text-xs">
-                  <span className="text-slate-400">Didn't receive?</span>
+                  <span className="text-slate-400">Code expired?</span>
                   <button
                     type="button"
-                    onClick={() => setOtp('123456')}
-                    className="text-amber-400 hover:underline font-bold"
+                    disabled={loading}
+                    onClick={handleSendOtp}
+                    className="text-amber-400 hover:underline font-bold inline-flex items-center gap-1"
                   >
-                    Auto-fill 123456
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Resend OTP</span>
                   </button>
                 </div>
               </div>
@@ -319,7 +401,10 @@ export default function PhoneAuthModal() {
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setStep('phone')}
+                  onClick={() => {
+                    setStep('phone');
+                    setError('');
+                  }}
                   className="px-4 py-2.5 border border-brand-border rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800"
                 >
                   Back
@@ -329,7 +414,7 @@ export default function PhoneAuthModal() {
                   disabled={loading}
                   className="flex-1 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-yellow-600 hover:to-amber-500 text-slate-950 font-display font-extrabold uppercase tracking-wider rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
                 >
-                  {loading ? 'Verifying...' : 'Verify & Continue'}
+                  {loading ? 'Verifying...' : 'Verify OTP & Login'}
                 </button>
               </div>
             </form>
@@ -338,7 +423,7 @@ export default function PhoneAuthModal() {
           <div className="mt-6 pt-4 border-t border-brand-border/60 text-center">
             <p className="text-[11px] text-slate-400 flex items-center justify-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Direct Store Dispatch • Halwara, Ludhiana • Helpline: 9416939441</span>
+              <span>Haryana Sports Wear • Halwara, Ludhiana • Helpline: {OFFICIAL_PHONE}</span>
             </p>
           </div>
         </div>
