@@ -6,7 +6,6 @@ import {
   KeyRound,
   ArrowRight,
   Lock,
-  User,
   AlertCircle,
   MessageSquare,
   RefreshCw,
@@ -25,7 +24,6 @@ export default function PhoneAuthModal() {
   const [loginRole, setLoginRole] = useState('customer'); // 'customer' | 'admin'
   const [step, setStep] = useState('phone'); // 'phone' | 'otp'
   const [phone, setPhone] = useState('');
-  const [name, setName] = useState('');
   const [adminPin, setAdminPin] = useState('');
   const [otp, setOtp] = useState('');
   const [generatedOtpPreview, setGeneratedOtpPreview] = useState('');
@@ -33,9 +31,6 @@ export default function PhoneAuthModal() {
   const [useFallbackOtp, setUseFallbackOtp] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-
-  const nameRef = useRef(name);
-  nameRef.current = name;
 
   const loginWithPhoneRef = useRef(loginWithPhone);
   loginWithPhoneRef.current = loginWithPhone;
@@ -63,8 +58,7 @@ export default function PhoneAuthModal() {
           body: JSON.stringify({
             action: 'verify-phone-email',
             user_json_url: userJsonUrl,
-            role: 'customer',
-            name: nameRef.current.trim()
+            role: 'customer'
           })
         });
 
@@ -72,21 +66,15 @@ export default function PhoneAuthModal() {
         if (contentType.includes('application/json')) {
           const data = await res.json();
           if (!res.ok || !data.ok) {
-            throw new Error(data.error || 'Could not verify Phone.Email OTP.');
+            throw new Error(data.error || 'Could not verify mobile OTP.');
           }
-          loginWithPhoneRef.current(
-            data.user.phone,
-            data.user.name,
-            false,
-            ''
-          );
+          loginWithPhoneRef.current(data.user.phone, data.user.name, false, '');
           setIsAuthModalOpen(false);
           setStep('phone');
           setError('');
           return;
         }
 
-        // Local plain Vite dev fallback: fetch JSON directly when /api/otp is unavailable
         const peRes = await fetch(userJsonUrl);
         const peData = await peRes.json();
         const verifiedPhone = String(peData.user_phone_number || '').replace(/[^0-9]/g, '').slice(-10);
@@ -94,21 +82,19 @@ export default function PhoneAuthModal() {
           throw new Error('Could not read verified phone number.');
         }
         const peName = [peData.user_first_name, peData.user_last_name].filter(Boolean).join(' ').trim();
-        loginWithPhoneRef.current(verifiedPhone, nameRef.current.trim() || peName, false, '');
+        loginWithPhoneRef.current(verifiedPhone, peName || 'Customer', false, '');
         setIsAuthModalOpen(false);
         setStep('phone');
         setError('');
       } catch (err) {
-        setError(err.message || 'Phone.Email verification failed.');
+        setError(err.message || 'Mobile OTP verification failed.');
       } finally {
         if (!cancelled) setLoading(false);
       }
     };
 
     const existingScript = document.getElementById('phone-email-signin-script');
-    if (existingScript) {
-      existingScript.remove();
-    }
+    if (existingScript) existingScript.remove();
 
     const script = document.createElement('script');
     script.id = 'phone-email-signin-script';
@@ -127,6 +113,7 @@ export default function PhoneAuthModal() {
 
   const handleClose = () => {
     setIsAuthModalOpen(false);
+    setLoginRole('customer');
     setStep('phone');
     setOtp('');
     setGeneratedOtpPreview('');
@@ -153,7 +140,6 @@ export default function PhoneAuthModal() {
         action: 'send',
         phone: cleanPhoneDigits,
         role: loginRole,
-        name: name.trim(),
         adminPin: loginRole === 'admin' ? adminPin.trim() : ''
       })
     });
@@ -167,7 +153,6 @@ export default function PhoneAuthModal() {
       return data;
     }
 
-    // Local plain Vite dev fallback (no Vercel serverless running)
     if (loginRole === 'admin' && adminPin.trim() !== '9416') {
       throw new Error('Incorrect Admin Security PIN.');
     }
@@ -232,7 +217,6 @@ export default function PhoneAuthModal() {
           phone: cleanPhoneDigits,
           role: loginRole,
           otp: cleanOtp,
-          name: name.trim(),
           adminPin: loginRole === 'admin' ? adminPin.trim() : '',
           challengeToken: challengeData?.challengeToken,
           expiresAt: challengeData?.expiresAt
@@ -261,7 +245,7 @@ export default function PhoneAuthModal() {
         throw new Error('Incorrect OTP code. Please check the generated 6-digit code.');
       }
       const isAdminUser = loginRole === 'admin';
-      loginWithPhone(cleanPhoneDigits, name.trim(), isAdminUser, isAdminUser ? adminPin.trim() : '');
+      loginWithPhone(cleanPhoneDigits, '', isAdminUser, isAdminUser ? adminPin.trim() : '');
       handleClose();
     } catch (err) {
       setError(err.message || 'Verification failed.');
@@ -282,10 +266,10 @@ export default function PhoneAuthModal() {
             <ShieldCheck className="w-6 h-6 text-slate-950" />
             <div>
               <h3 className="font-extrabold text-base tracking-wide uppercase">
-                {loginRole === 'admin' ? 'Admin Mobile OTP Login' : 'User Mobile SMS OTP Login'}
+                {loginRole === 'admin' ? 'Store Admin Login' : 'Quick Mobile Login'}
               </h3>
               <p className="text-[11px] font-sans font-semibold text-slate-900 tracking-normal">
-                Haryana Sports Wear • Halwara, Ludhiana
+                Haryana Sports Wear
               </p>
             </div>
           </div>
@@ -298,34 +282,6 @@ export default function PhoneAuthModal() {
           </button>
         </div>
 
-        {/* Role Selector Tabs: User vs Admin */}
-        <div className="grid grid-cols-2 bg-slate-900 border-b border-brand-border p-1.5 gap-1.5">
-          <button
-            type="button"
-            onClick={() => handleSwitchRole('customer')}
-            className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-              loginRole === 'customer'
-                ? 'bg-amber-500 text-slate-950 shadow'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <User className="w-3.5 h-3.5" />
-            <span>Customer / User</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSwitchRole('admin')}
-            className={`py-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-              loginRole === 'admin'
-                ? 'bg-amber-500 text-slate-950 shadow'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Store Admin</span>
-          </button>
-        </div>
-
         {/* Form Body */}
         <div className="p-6">
           {error && (
@@ -335,40 +291,24 @@ export default function PhoneAuthModal() {
             </div>
           )}
 
-          {/* CUSTOMER REAL SMS OTP VIA PHONE.EMAIL */}
+          {/* 1-TAP CUSTOMER SMS OTP */}
           {showPhoneEmailWidget ? (
             <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
-                  Your Name (Optional)
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Rahul Sharma"
-                    className="w-full pl-10 pr-4 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
-                  />
-                </div>
-              </div>
-
-              <div className="p-4 bg-brand-dark border border-emerald-500/30 rounded-2xl text-center space-y-3">
+              <div className="p-5 bg-brand-dark border border-emerald-500/30 rounded-2xl text-center space-y-3">
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-300 uppercase tracking-wider">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Real SMS OTP Sent to Your Mobile</span>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  <span>Fast Mobile OTP Verification</span>
                 </div>
-                <p className="text-xs text-slate-300">
-                  Click the button below to enter your mobile number and receive a 6-digit SMS OTP directly on your phone.
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Tap below, enter your mobile number, and verify with the SMS OTP sent to your phone.
                 </p>
 
                 {loading ? (
                   <div className="py-3 text-xs font-bold text-amber-300">
-                    Verifying your mobile number...
+                    Signing you in...
                   </div>
                 ) : (
-                  <div className="flex justify-center py-1 min-h-[46px]">
+                  <div className="flex justify-center py-2 min-h-[48px]">
                     <div
                       key={activeClientId}
                       className="pe_signin_button"
@@ -378,19 +318,26 @@ export default function PhoneAuthModal() {
                 )}
               </div>
 
-              <div className="text-center">
+              <div className="flex items-center justify-between text-[11px] pt-1">
                 <button
                   type="button"
                   onClick={() => setUseFallbackOtp(true)}
-                  className="text-[11px] text-slate-400 hover:text-amber-300 underline"
+                  className="text-slate-400 hover:text-amber-300 underline"
                 >
-                  Popup blocked? Use instant verification instead
+                  Popup blocked?
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchRole('admin')}
+                  className="text-slate-400 hover:text-amber-300 font-semibold flex items-center gap-1"
+                >
+                  <Lock className="w-3 h-3" />
+                  <span>Admin Login</span>
                 </button>
               </div>
             </div>
           ) : step === 'phone' ? (
             <form onSubmit={handleSendOtp} className="space-y-4">
-              {/* Phone Input */}
               <div>
                 <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
                   Mobile Number (10 Digits) *
@@ -412,26 +359,6 @@ export default function PhoneAuthModal() {
                 </div>
               </div>
 
-              {/* Optional Name for User */}
-              {loginRole === 'customer' && (
-                <div>
-                  <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
-                    Your Name (Optional)
-                  </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
-                    <input
-                      type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Rahul Sharma"
-                      className="w-full pl-10 pr-4 py-2 bg-brand-dark border border-brand-border rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Admin PIN when Admin tab is active */}
               {loginRole === 'admin' && (
                 <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-1.5">
                   <label className="text-[11px] font-bold text-amber-300 uppercase block">
@@ -449,9 +376,6 @@ export default function PhoneAuthModal() {
                       className="w-full pl-9 pr-3 py-2 bg-brand-dark border border-amber-500/50 rounded-lg text-xs text-white font-mono focus:outline-none focus:border-amber-400"
                     />
                   </div>
-                  <p className="text-[10px] text-slate-400">
-                    PIN is verified on the server before issuing your Admin login OTP.
-                  </p>
                 </div>
               )}
 
@@ -461,27 +385,47 @@ export default function PhoneAuthModal() {
                 className="w-full py-3 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-yellow-600 hover:to-amber-500 text-slate-950 font-display font-extrabold uppercase tracking-wider rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg transition-all disabled:opacity-50"
               >
                 {loading ? (
-                  <span>Generating Mobile OTP...</span>
+                  <span>Sending OTP...</span>
                 ) : (
                   <>
                     <Phone className="w-4 h-4" />
-                    <span>Send 6-Digit Mobile OTP</span>
+                    <span>Continue with OTP</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
               </button>
 
-              {loginRole === 'customer' && activeClientId && useFallbackOtp && (
-                <div className="text-center">
+              <div className="flex items-center justify-between text-[11px] pt-1">
+                {loginRole === 'admin' ? (
                   <button
                     type="button"
-                    onClick={() => setUseFallbackOtp(false)}
-                    className="text-[11px] text-emerald-400 hover:underline"
+                    onClick={() => handleSwitchRole('customer')}
+                    className="text-amber-300 hover:underline font-semibold"
                   >
-                    Switch back to SMS OTP Button
+                    ← Back to Customer Login
                   </button>
-                </div>
-              )}
+                ) : (
+                  <>
+                    {activeClientId && (
+                      <button
+                        type="button"
+                        onClick={() => setUseFallbackOtp(false)}
+                        className="text-emerald-400 hover:underline"
+                      >
+                        ← Back to SMS OTP
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchRole('admin')}
+                      className="text-slate-400 hover:text-amber-300 font-semibold ml-auto flex items-center gap-1"
+                    >
+                      <Lock className="w-3 h-3" />
+                      <span>Admin Login</span>
+                    </button>
+                  </>
+                )}
+              </div>
             </form>
           ) : (
             <form onSubmit={handleVerifyOtp} className="space-y-4">
@@ -493,14 +437,14 @@ export default function PhoneAuthModal() {
                   Verify Mobile OTP
                 </h4>
                 <p className="text-xs text-slate-400">
-                  Verifying <strong className="text-white font-mono">+91 {cleanPhoneDigits}</strong> ({loginRole === 'admin' ? 'Admin' : 'Customer'})
+                  Verifying <strong className="text-white font-mono">+91 {cleanPhoneDigits}</strong>
                 </p>
               </div>
 
               {generatedOtpPreview && (
                 <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-center space-y-1.5">
                   <p className="text-[10px] uppercase tracking-wider font-bold text-emerald-300">
-                    Instant Verification Code (Valid 5 mins)
+                    Verification Code (Valid 5 mins)
                   </p>
                   <p className="text-xl font-mono font-black tracking-[0.3em] text-white">
                     {generatedOtpPreview}
@@ -515,13 +459,13 @@ export default function PhoneAuthModal() {
                     </button>
                     <span className="text-slate-600">•</span>
                     <a
-                      href={`https://wa.me/91${cleanPhoneDigits}?text=${encodeURIComponent(`Your Haryana Sports Wear verification OTP is ${generatedOtpPreview} (valid for 5 minutes).`)}`}
+                      href={`https://wa.me/91${cleanPhoneDigits}?text=${encodeURIComponent(`Your Haryana Sports Wear verification OTP is ${generatedOtpPreview}.`)}`}
                       target="_blank"
                       rel="noreferrer"
                       className="text-[11px] font-bold text-emerald-400 hover:underline inline-flex items-center gap-1"
                     >
                       <MessageSquare className="w-3 h-3" />
-                      <span>Send to WhatsApp</span>
+                      <span>WhatsApp</span>
                     </a>
                   </div>
                 </div>
@@ -569,18 +513,11 @@ export default function PhoneAuthModal() {
                   disabled={loading}
                   className="flex-1 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-yellow-600 hover:to-amber-500 text-slate-950 font-display font-extrabold uppercase tracking-wider rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
                 >
-                  {loading ? 'Verifying...' : 'Verify OTP & Login'}
+                  {loading ? 'Verifying...' : 'Verify & Login'}
                 </button>
               </div>
             </form>
           )}
-
-          <div className="mt-6 pt-4 border-t border-brand-border/60 text-center">
-            <p className="text-[11px] text-slate-400 flex items-center justify-center gap-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Haryana Sports Wear • Halwara, Ludhiana • Helpline: {OFFICIAL_PHONE}</span>
-            </p>
-          </div>
         </div>
       </div>
     </div>

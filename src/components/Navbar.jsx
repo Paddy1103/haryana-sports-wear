@@ -23,14 +23,13 @@ import {
 } from 'lucide-react';
 import { useCart, OFFICIAL_PHONE, OFFICIAL_EMAIL } from '../context/CartContext';
 
-export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomizer }) {
+export default function Navbar({ onNavigate, activeSection }) {
   const { 
     totalItemsCount, 
     cartSubtotal, 
     setIsCartOpen, 
     wishlist, 
     setQuickViewProduct, 
-    setIsBulkModalOpen, 
     setIsOrderTrackingOpen,
     products, 
     user, 
@@ -390,26 +389,17 @@ export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomiz
               </button>
 
               <button
-                onClick={onOpenJerseyCustomizer}
-                className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-amber-300 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 whitespace-nowrap transition-all flex items-center gap-1.5 group"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-400 group-hover:rotate-12 transition-transform" />
-                <span>Custom Jerseys</span>
-              </button>
-
-              <button
-                onClick={() => onNavigate('heritage')}
+                onClick={() => onNavigate('tracksuits')}
                 className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 whitespace-nowrap transition-colors"
               >
-                About Us
+                Tracksuits &amp; Warmups
               </button>
 
               <button
-                onClick={() => onNavigate('stores')}
-                className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 whitespace-nowrap transition-colors flex items-center gap-1"
+                onClick={() => onNavigate('pt-gear')}
+                className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 whitespace-nowrap transition-colors"
               >
-                <MapPin className="w-3.5 h-3.5 text-brand-orange" />
-                <span>Store Locations</span>
+                PT Wear
               </button>
             </nav>
 
@@ -545,15 +535,6 @@ export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomiz
               </button>
             </div>
 
-            {/* Customize Sportswear Button Banner */}
-            <button
-              onClick={() => { onOpenJerseyCustomizer(); setIsMobileMenuOpen(false); }}
-              className="w-full py-3 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-yellow-500 hover:to-amber-500 text-slate-950 font-bold rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg transition-all"
-            >
-              <Sparkles className="w-4 h-4 text-slate-950" />
-              <span>Customize Sportswear / Jersey</span>
-            </button>
-
             {/* User Login & Admin Actions */}
             <div className="grid grid-cols-1 gap-2 pt-1">
               {user?.isLoggedIn ? (
@@ -623,28 +604,6 @@ export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomiz
                 <span>Official WhatsApp: +91 {OFFICIAL_PHONE}</span>
               </a>
             </div>
-
-            {/* Quick Links Row */}
-            <div className="flex items-center justify-between pt-2 border-t border-brand-border text-xs text-slate-400">
-              <button 
-                onClick={() => { onNavigate('heritage'); setIsMobileMenuOpen(false); }}
-                className="hover:text-white"
-              >
-                About Us
-              </button>
-              <button 
-                onClick={() => { onNavigate('stores'); setIsMobileMenuOpen(false); }}
-                className="hover:text-white text-amber-300"
-              >
-                Haryana Sports Wear
-              </button>
-              <button 
-                onClick={() => { setIsBulkModalOpen(true); setIsMobileMenuOpen(false); }}
-                className="hover:text-white text-emerald-400 font-bold"
-              >
-                Bulk Orders
-              </button>
-            </div>
           </div>
         )}
       </header>
@@ -678,15 +637,13 @@ export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomiz
             <span className="text-[10px] font-semibold">Products</span>
           </button>
 
-          {/* Customizer (Highlighted Center Pill) */}
+          {/* Orders */}
           <button
-            onClick={onOpenJerseyCustomizer}
-            className="flex flex-col items-center justify-center -mt-3"
+            onClick={() => setIsOrderTrackingOpen(true)}
+            className="flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 hover:text-slate-200 transition-colors"
           >
-            <div className="w-10 h-10 rounded-full bg-gradient-to-r from-amber-500 to-yellow-500 flex items-center justify-center text-slate-950 shadow-lg shadow-amber-500/30 border-2 border-brand-dark">
-              <Sparkles className="w-5 h-5" />
-            </div>
-            <span className="text-[10px] font-bold text-amber-300 mt-0.5">Custom</span>
+            <Truck className="w-4 h-4 mb-0.5 text-emerald-400" />
+            <span className="text-[10px] font-semibold">Orders</span>
           </button>
 
           {/* Wishlist */}

@@ -131,7 +131,6 @@ export function CartProvider({ children }) {
   const [couponError, setCouponError] = useState('');
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [isOrderTrackingOpen, setIsOrderTrackingOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [latestOrder, setLatestOrder] = useState(null);
@@ -887,8 +886,6 @@ export function CartProvider({ children }) {
         setIsCartOpen,
         isCheckoutOpen,
         setIsCheckoutOpen,
-        isBulkModalOpen,
-        setIsBulkModalOpen,
         isOrderTrackingOpen,
         setIsOrderTrackingOpen,
         quickViewProduct,

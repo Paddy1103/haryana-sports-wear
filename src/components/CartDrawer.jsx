@@ -123,7 +123,7 @@ export default function CartDrawer() {
                 <ShoppingBag className="w-12 h-12 text-slate-600 mx-auto" />
                 <p className="font-display text-lg text-white font-bold uppercase">Your Bag Is Empty</p>
                 <p className="text-xs text-slate-400 max-w-xs mx-auto">
-                  Equip yourself with Olympic singlets, combat tees, or create a custom team jersey.
+                  Browse our catalogue to add sportswear and uniforms to your bag.
                 </p>
                 <button
                   onClick={() => setIsCartOpen(false)}
