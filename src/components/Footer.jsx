@@ -62,7 +62,7 @@ export default function Footer({ onNavigate, onOpenCustomizer }) {
                 <Plane className="w-5 h-5" />
               </div>
               <div>
-                <p className="font-bold text-white uppercase text-xs">Halwara Store</p>
+                <p className="font-bold text-white uppercase text-xs">Haryana Sports Wear</p>
                 <p className="text-[11px] text-slate-400">Guard room, Ludhiana 141106</p>
               </div>
             </div>
@@ -194,7 +194,7 @@ export default function Footer({ onNavigate, onOpenCustomizer }) {
               </li>
               <li>
                 <button onClick={() => onNavigate('stores')} className="hover:text-amber-400 transition-colors">
-                  Halwara Main Store
+                  Haryana Sports Wear Store
                 </button>
               </li>
             </ul>

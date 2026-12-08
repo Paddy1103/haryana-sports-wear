@@ -125,7 +125,7 @@ export default function CartDrawer() {
                   onClick={() => setIsCartOpen(false)}
                   className="mt-2 px-6 py-2.5 bg-brand-orange text-white text-xs font-bold rounded-xl hover:bg-orange-500 transition-colors shadow-lg"
                 >
-                  Browse Haryana Store
+                  Browse Haryana Sports Wear
                 </button>
               </div>
             ) : (
@@ -320,7 +320,7 @@ export default function CartDrawer() {
 
               <div className="flex items-center justify-center gap-2 text-[10px] text-slate-400">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                <span>SSL Encrypted Checkout • Haryana Priority Dispatch</span>
+                <span>SSL Encrypted Checkout • Haryana Sports Wear Priority Dispatch</span>
               </div>
 
             </div>

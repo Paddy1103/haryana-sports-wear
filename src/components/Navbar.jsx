@@ -120,11 +120,11 @@ export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomiz
               </div>
               <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-1">
-                  <span className="font-display text-lg sm:text-2xl font-bold tracking-tight text-white uppercase group-hover:text-brand-gold transition-colors truncate">
+                  <span className="font-display text-base sm:text-xl md:text-2xl font-bold tracking-tight text-white uppercase group-hover:text-brand-gold transition-colors whitespace-nowrap">
                     HARYANA
                   </span>
-                  <span className="font-display text-lg sm:text-2xl font-bold tracking-tight text-amber-400 uppercase">
-                    SPORTS
+                  <span className="font-display text-base sm:text-xl md:text-2xl font-bold tracking-tight text-amber-400 uppercase whitespace-nowrap">
+                    SPORTS WEAR
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 -mt-0.5 sm:-mt-1">
@@ -589,7 +589,7 @@ export default function Navbar({ onNavigate, activeSection, onOpenJerseyCustomiz
                 onClick={() => { onNavigate('stores'); setIsMobileMenuOpen(false); }}
                 className="hover:text-white text-amber-300"
               >
-                Halwara Store
+                Haryana Sports Wear
               </button>
               <button 
                 onClick={() => { setIsBulkModalOpen(true); setIsMobileMenuOpen(false); }}

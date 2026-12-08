@@ -346,7 +346,7 @@ export default function CheckoutModal() {
                     <div className="p-3 bg-white rounded-2xl shadow-xl flex-shrink-0">
                       <div className="w-32 h-32 bg-slate-950 p-2 rounded-xl flex flex-col items-center justify-center text-center">
                         <QrCode className="w-20 h-20 text-white" />
-                        <span className="text-[9px] text-amber-300 font-mono mt-1">HARYANASPORTS@UPI</span>
+                        <span className="text-[8px] text-amber-300 font-mono mt-1">HARYANASPORTSWEAR@UPI</span>
                       </div>
                     </div>
 

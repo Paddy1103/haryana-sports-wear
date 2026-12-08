@@ -188,7 +188,7 @@ export default function Hero({ onExploreCatalog, onOpenCustomizer, onOpenStores 
 
               <div className="absolute -top-4 -right-4 bg-brand-card/95 backdrop-blur-md border border-brand-border rounded-2xl p-3 shadow-xl hidden sm:flex items-center gap-2.5">
                 <MapPin className="w-4 h-4 text-brand-orange" />
-                <span className="text-xs font-bold text-slate-200">Halwara, Ludhiana Store</span>
+                <span className="text-xs font-bold text-slate-200">Haryana Sports Wear • Halwara</span>
               </div>
 
             </div>

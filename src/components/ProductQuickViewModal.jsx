@@ -291,7 +291,7 @@ export default function ProductQuickViewModal() {
                   {/* Size Guide Table Toggle */}
                   {showSizeGuide && (
                     <div className="mt-3 p-3 bg-brand-dark/90 rounded-xl border border-brand-border text-[11px] animate-fadeIn">
-                      <div className="font-bold text-white mb-2">Standard Haryana Combat Fit Measurements:</div>
+                      <div className="font-bold text-white mb-2">Standard Haryana Sports Wear Combat Fit Measurements:</div>
                       <div className="grid grid-cols-4 gap-2 text-center text-slate-300">
                         <div className="font-bold text-amber-400">Size</div>
                         <div className="font-bold text-amber-400">Chest</div>

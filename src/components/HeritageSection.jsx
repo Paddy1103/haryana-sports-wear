@@ -99,7 +99,7 @@ export default function HeritageSection() {
                   />
                 </div>
                 <div className="p-4 rounded-2xl bg-brand-surface border border-brand-border">
-                  <p className="font-display text-2xl font-black text-amber-400">HALWARA STORE</p>
+                  <p className="font-display text-2xl font-black text-amber-400">HARYANA SPORTS WEAR</p>
                   <p className="text-xs text-slate-300 font-semibold">Guard Room Location & Direct Dispatch</p>
                 </div>
               </div>
