@@ -143,6 +143,13 @@ export function CartProvider({ children }) {
     }
   });
   const [merchantName, setMerchantName] = useState('Haryana Sports Wear');
+  const [phoneEmailClientId, setPhoneEmailClientId] = useState(() => {
+    try {
+      return localStorage.getItem('hsw_phone_email_client_id') ?? '14394453035108648747';
+    } catch {
+      return '14394453035108648747';
+    }
+  });
 
   const refreshSettings = useCallback(async () => {
     try {
@@ -155,13 +162,22 @@ export function CartProvider({ children }) {
         try { localStorage.setItem('hsw_merchant_upi_id', data.merchantUpiId); } catch {}
       }
       if (data.merchantName) setMerchantName(data.merchantName);
+      if (data.phoneEmailClientId !== undefined) {
+        setPhoneEmailClientId(data.phoneEmailClientId);
+        try { localStorage.setItem('hsw_phone_email_client_id', data.phoneEmailClientId); } catch {}
+      }
     } catch {
       // ignore local fallback
     }
   }, []);
 
-  const updateStoreSettings = async (newUpiId, newMerchantName = 'Haryana Sports Wear') => {
+  const updateStoreSettings = async (
+    newUpiId,
+    newMerchantName = 'Haryana Sports Wear',
+    newPhoneEmailClientId = phoneEmailClientId
+  ) => {
     const cleanUpi = String(newUpiId || '').trim();
+    const cleanClientId = String(newPhoneEmailClientId ?? '').trim();
     if (!cleanUpi || !cleanUpi.includes('@')) {
       throw new Error('Please enter a valid UPI ID (e.g. yourname@okicici or 9416939441@ybl).');
     }
@@ -173,15 +189,23 @@ export function CartProvider({ children }) {
           'Content-Type': 'application/json',
           'x-admin-pin': user.adminPin || ''
         },
-        body: JSON.stringify({ merchantUpiId: cleanUpi, merchantName: newMerchantName })
+        body: JSON.stringify({
+          merchantUpiId: cleanUpi,
+          merchantName: newMerchantName,
+          phoneEmailClientId: cleanClientId
+        })
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to save UPI settings');
+      if (!res.ok) throw new Error(data.error || 'Failed to save store settings');
     }
 
     setMerchantUpiId(cleanUpi);
     setMerchantName(newMerchantName);
-    try { localStorage.setItem('hsw_merchant_upi_id', cleanUpi); } catch {}
+    setPhoneEmailClientId(cleanClientId);
+    try {
+      localStorage.setItem('hsw_merchant_upi_id', cleanUpi);
+      localStorage.setItem('hsw_phone_email_client_id', cleanClientId);
+    } catch {}
   };
 
   // Load live catalog from Vercel /api/products (Supabase)
@@ -870,9 +894,10 @@ export function CartProvider({ children }) {
         quickViewProduct,
         setQuickViewProduct,
 
-        // Store Payment Settings
+        // Store Payment & OTP Settings
         merchantUpiId,
         merchantName,
+        phoneEmailClientId,
         updateStoreSettings,
 
         // Orders

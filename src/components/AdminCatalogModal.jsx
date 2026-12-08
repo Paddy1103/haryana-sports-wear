@@ -72,6 +72,7 @@ export default function AdminCatalogModal() {
     setIsAuthModalOpen,
     merchantUpiId,
     merchantName,
+    phoneEmailClientId,
     updateStoreSettings
   } = useCart();
 
@@ -90,6 +91,7 @@ export default function AdminCatalogModal() {
   const [copiedUtr, setCopiedUtr] = useState('');
   const [upiInput, setUpiInput] = useState(merchantUpiId || '9416939441@upi');
   const [merchantNameInput, setMerchantNameInput] = useState(merchantName || 'Haryana Sports Wear');
+  const [phoneEmailInput, setPhoneEmailInput] = useState(phoneEmailClientId ?? '14394453035108648747');
   const [isSavingSettings, setIsSavingSettings] = useState(false);
 
   const imageFileInputRef = useRef(null);
@@ -404,6 +406,7 @@ export default function AdminCatalogModal() {
               onClick={() => {
                 setUpiInput(merchantUpiId || '9416939441@upi');
                 setMerchantNameInput(merchantName || 'Haryana Sports Wear');
+                setPhoneEmailInput(phoneEmailClientId ?? '14394453035108648747');
                 setActiveTab('settings');
               }}
               className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
@@ -412,8 +415,8 @@ export default function AdminCatalogModal() {
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
-              <QrCode className="w-4 h-4" />
-              <span>UPI Settings</span>
+              <Settings className="w-4 h-4" />
+              <span>UPI & OTP Settings</span>
             </button>
 
             {activeTab === 'form' && (
@@ -941,7 +944,7 @@ export default function AdminCatalogModal() {
             );
           })()}
 
-          {/* TAB 2B: UPI PAYMENT SETTINGS */}
+          {/* TAB 2B: STORE UPI & MOBILE OTP SETTINGS */}
           {activeTab === 'settings' && (
             <form
               onSubmit={async (e) => {
@@ -949,10 +952,10 @@ export default function AdminCatalogModal() {
                 setIsSavingSettings(true);
                 setErrorMessage('');
                 try {
-                  await updateStoreSettings(upiInput, merchantNameInput);
-                  showSuccess(`Saved Store UPI ID (${upiInput})! All customers will now pay to this UPI ID.`);
+                  await updateStoreSettings(upiInput, merchantNameInput, phoneEmailInput);
+                  showSuccess(`Saved Store UPI ID (${upiInput}) & Phone.Email OTP Client ID!`);
                 } catch (err) {
-                  showError(err.message || 'Could not save UPI settings.');
+                  showError(err.message || 'Could not save store settings.');
                 } finally {
                   setIsSavingSettings(false);
                 }
@@ -965,10 +968,10 @@ export default function AdminCatalogModal() {
                 </div>
                 <div>
                   <h3 className="font-display font-bold text-base text-white uppercase">
-                    Direct UPI Payment Settings (0% Fee)
+                    UPI Payment & Mobile OTP Settings
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Payments go straight to your bank account via GPay, PhonePe, Paytm, or BHIM with zero gateway charges.
+                    Configure your 0%-fee Store UPI ID and Phone.Email SMS OTP Client ID anytime.
                   </p>
                 </div>
               </div>
@@ -1003,13 +1006,29 @@ export default function AdminCatalogModal() {
                 />
               </div>
 
+              <div className="pt-3 border-t border-brand-border/60">
+                <label className="block text-xs font-bold text-emerald-300 uppercase mb-1">
+                  Phone.Email SMS OTP Client ID
+                </label>
+                <input
+                  type="text"
+                  value={phoneEmailInput}
+                  onChange={(e) => setPhoneEmailInput(e.target.value.trim())}
+                  placeholder="e.g. 14394453035108648747"
+                  className="w-full px-3.5 py-2.5 bg-brand-surface border border-emerald-500/40 rounded-xl text-sm font-mono text-emerald-300 focus:outline-none focus:border-emerald-400"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Get/manage your Client ID at <span className="text-slate-200 font-mono">admin.phone.email</span>. Leave empty to use built-in free instant OTP fallback.
+                </p>
+              </div>
+
               <button
                 type="submit"
                 disabled={isSavingSettings}
                 className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-yellow-400 hover:to-amber-300 text-slate-950 font-display font-extrabold uppercase tracking-wider text-xs flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
               >
                 <Check className="w-4 h-4" />
-                <span>{isSavingSettings ? 'Saving UPI Settings...' : 'Save Live Store UPI ID'}</span>
+                <span>{isSavingSettings ? 'Saving Settings...' : 'Save UPI & OTP Settings'}</span>
               </button>
             </form>
           )}

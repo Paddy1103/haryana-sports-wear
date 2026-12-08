@@ -29,14 +29,9 @@ export default async function handler(req, res) {
   try {
     const body = await readJsonBody(req);
     const action = body.action || 'send';
-    const cleanPhone = String(body.phone || '').replace(/[^0-9]/g, '').slice(-10);
     const role = body.role === 'admin' ? 'admin' : 'customer';
     const name = String(body.name || '').trim();
     const adminPin = String(body.adminPin || '').trim();
-
-    if (cleanPhone.length !== 10) {
-      return res.status(400).json({ ok: false, error: 'Please enter a valid 10-digit mobile number.' });
-    }
 
     if (role === 'admin') {
       const expectedPin = String(getExpectedAdminPin()).trim();
@@ -46,6 +41,65 @@ export default async function handler(req, res) {
     }
 
     const supabase = getSupabaseAdmin();
+
+    // Verify Phone.Email SMS OTP token URL securely on the server
+    if (action === 'verify-phone-email') {
+      const rawUrl = String(body.user_json_url || '').trim();
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(rawUrl);
+      } catch {
+        return res.status(400).json({ ok: false, error: 'Invalid verification token URL.' });
+      }
+
+      if (parsedUrl.protocol !== 'https:' || !['user.phone.email', 'auth.phone.email'].includes(parsedUrl.hostname)) {
+        return res.status(400).json({ ok: false, error: 'Untrusted Phone.Email verification URL.' });
+      }
+
+      const peRes = await fetch(parsedUrl.toString());
+      if (!peRes.ok) {
+        return res.status(401).json({ ok: false, error: 'Could not verify Phone.Email OTP response.' });
+      }
+
+      const peData = await peRes.json();
+      const verifiedPhone = String(peData.user_phone_number || '').replace(/[^0-9]/g, '').slice(-10);
+      if (verifiedPhone.length !== 10) {
+        return res.status(400).json({ ok: false, error: 'Verified phone number was missing or invalid.' });
+      }
+
+      const peName = [peData.user_first_name, peData.user_last_name].filter(Boolean).join(' ').trim();
+      const displayName = name || peName || (role === 'admin' ? 'Store Admin' : 'Customer');
+
+      if (supabase) {
+        await supabase
+          .from('users')
+          .upsert([{
+            phone: verifiedPhone,
+            name: displayName,
+            role,
+            last_login: new Date().toISOString()
+          }], { onConflict: 'phone' })
+          .then(() => {})
+          .catch(() => {});
+      }
+
+      return res.status(200).json({
+        ok: true,
+        user: {
+          phone: verifiedPhone,
+          name: displayName,
+          role,
+          isLoggedIn: true,
+          adminPin: role === 'admin' ? adminPin : ''
+        }
+      });
+    }
+
+    const cleanPhone = String(body.phone || '').replace(/[^0-9]/g, '').slice(-10);
+
+    if (cleanPhone.length !== 10) {
+      return res.status(400).json({ ok: false, error: 'Please enter a valid 10-digit mobile number.' });
+    }
 
     if (action === 'send') {
       const otpCode = String(Math.floor(100000 + Math.random() * 900000));

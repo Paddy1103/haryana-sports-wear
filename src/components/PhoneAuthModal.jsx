@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Phone,
@@ -9,7 +9,8 @@ import {
   User,
   AlertCircle,
   MessageSquare,
-  RefreshCw
+  RefreshCw,
+  CheckCircle2
 } from 'lucide-react';
 import { useCart, OFFICIAL_PHONE } from '../context/CartContext';
 
@@ -17,7 +18,8 @@ export default function PhoneAuthModal() {
   const {
     isAuthModalOpen,
     setIsAuthModalOpen,
-    loginWithPhone
+    loginWithPhone,
+    phoneEmailClientId
   } = useCart();
 
   const [loginRole, setLoginRole] = useState('customer'); // 'customer' | 'admin'
@@ -28,12 +30,100 @@ export default function PhoneAuthModal() {
   const [otp, setOtp] = useState('');
   const [generatedOtpPreview, setGeneratedOtpPreview] = useState('');
   const [challengeData, setChallengeData] = useState(null);
+  const [useFallbackOtp, setUseFallbackOtp] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  if (!isAuthModalOpen) return null;
+  const nameRef = useRef(name);
+  nameRef.current = name;
+
+  const loginWithPhoneRef = useRef(loginWithPhone);
+  loginWithPhoneRef.current = loginWithPhone;
 
   const cleanPhoneDigits = phone.replace(/[^0-9]/g, '').slice(-10);
+  const activeClientId = String(phoneEmailClientId || '').trim();
+  const showPhoneEmailWidget = loginRole === 'customer' && Boolean(activeClientId) && !useFallbackOtp;
+
+  useEffect(() => {
+    if (!isAuthModalOpen || !showPhoneEmailWidget) return;
+
+    let cancelled = false;
+
+    window.phoneEmailListener = async (userObj) => {
+      if (cancelled) return;
+      const userJsonUrl = userObj?.user_json_url;
+      if (!userJsonUrl) return;
+
+      setError('');
+      setLoading(true);
+      try {
+        const res = await fetch('/api/otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'verify-phone-email',
+            user_json_url: userJsonUrl,
+            role: 'customer',
+            name: nameRef.current.trim()
+          })
+        });
+
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            throw new Error(data.error || 'Could not verify Phone.Email OTP.');
+          }
+          loginWithPhoneRef.current(
+            data.user.phone,
+            data.user.name,
+            false,
+            ''
+          );
+          setIsAuthModalOpen(false);
+          setStep('phone');
+          setError('');
+          return;
+        }
+
+        // Local plain Vite dev fallback: fetch JSON directly when /api/otp is unavailable
+        const peRes = await fetch(userJsonUrl);
+        const peData = await peRes.json();
+        const verifiedPhone = String(peData.user_phone_number || '').replace(/[^0-9]/g, '').slice(-10);
+        if (verifiedPhone.length !== 10) {
+          throw new Error('Could not read verified phone number.');
+        }
+        const peName = [peData.user_first_name, peData.user_last_name].filter(Boolean).join(' ').trim();
+        loginWithPhoneRef.current(verifiedPhone, nameRef.current.trim() || peName, false, '');
+        setIsAuthModalOpen(false);
+        setStep('phone');
+        setError('');
+      } catch (err) {
+        setError(err.message || 'Phone.Email verification failed.');
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    const existingScript = document.getElementById('phone-email-signin-script');
+    if (existingScript) {
+      existingScript.remove();
+    }
+
+    const script = document.createElement('script');
+    script.id = 'phone-email-signin-script';
+    script.src = 'https://www.phone.email/sign_in_button_v1.js';
+    script.async = true;
+    document.body.appendChild(script);
+
+    return () => {
+      cancelled = true;
+      script.remove();
+      delete window.phoneEmailListener;
+    };
+  }, [isAuthModalOpen, showPhoneEmailWidget, activeClientId, setIsAuthModalOpen]);
+
+  if (!isAuthModalOpen) return null;
 
   const handleClose = () => {
     setIsAuthModalOpen(false);
@@ -41,6 +131,7 @@ export default function PhoneAuthModal() {
     setOtp('');
     setGeneratedOtpPreview('');
     setChallengeData(null);
+    setUseFallbackOtp(false);
     setError('');
   };
 
@@ -50,6 +141,7 @@ export default function PhoneAuthModal() {
     setOtp('');
     setGeneratedOtpPreview('');
     setChallengeData(null);
+    setUseFallbackOtp(false);
     setError('');
   };
 
@@ -165,7 +257,6 @@ export default function PhoneAuthModal() {
         return;
       }
 
-      // Local plain Vite dev fallback
       if (cleanOtp !== generatedOtpPreview) {
         throw new Error('Incorrect OTP code. Please check the generated 6-digit code.');
       }
@@ -191,7 +282,7 @@ export default function PhoneAuthModal() {
             <ShieldCheck className="w-6 h-6 text-slate-950" />
             <div>
               <h3 className="font-extrabold text-base tracking-wide uppercase">
-                {loginRole === 'admin' ? 'Admin Mobile OTP Login' : 'User Mobile OTP Login'}
+                {loginRole === 'admin' ? 'Admin Mobile OTP Login' : 'User Mobile SMS OTP Login'}
               </h3>
               <p className="text-[11px] font-sans font-semibold text-slate-900 tracking-normal">
                 Haryana Sports Wear • Halwara, Ludhiana
@@ -244,7 +335,60 @@ export default function PhoneAuthModal() {
             </div>
           )}
 
-          {step === 'phone' ? (
+          {/* CUSTOMER REAL SMS OTP VIA PHONE.EMAIL */}
+          {showPhoneEmailWidget ? (
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
+                  Your Name (Optional)
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Rahul Sharma"
+                    className="w-full pl-10 pr-4 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+              </div>
+
+              <div className="p-4 bg-brand-dark border border-emerald-500/30 rounded-2xl text-center space-y-3">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-300 uppercase tracking-wider">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Real SMS OTP Sent to Your Mobile</span>
+                </div>
+                <p className="text-xs text-slate-300">
+                  Click the button below to enter your mobile number and receive a 6-digit SMS OTP directly on your phone.
+                </p>
+
+                {loading ? (
+                  <div className="py-3 text-xs font-bold text-amber-300">
+                    Verifying your mobile number...
+                  </div>
+                ) : (
+                  <div className="flex justify-center py-1 min-h-[46px]">
+                    <div
+                      key={activeClientId}
+                      className="pe_signin_button"
+                      data-client-id={activeClientId}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => setUseFallbackOtp(true)}
+                  className="text-[11px] text-slate-400 hover:text-amber-300 underline"
+                >
+                  Popup blocked? Use instant verification instead
+                </button>
+              </div>
+            </div>
+          ) : step === 'phone' ? (
             <form onSubmit={handleSendOtp} className="space-y-4">
               {/* Phone Input */}
               <div>
@@ -326,6 +470,18 @@ export default function PhoneAuthModal() {
                   </>
                 )}
               </button>
+
+              {loginRole === 'customer' && activeClientId && useFallbackOtp && (
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => setUseFallbackOtp(false)}
+                    className="text-[11px] text-emerald-400 hover:underline"
+                  >
+                    Switch back to SMS OTP Button
+                  </button>
+                </div>
+              )}
             </form>
           ) : (
             <form onSubmit={handleVerifyOtp} className="space-y-4">
@@ -341,11 +497,10 @@ export default function PhoneAuthModal() {
                 </p>
               </div>
 
-              {/* Free Instant OTP Card (Zero SMS cost) */}
               {generatedOtpPreview && (
                 <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-center space-y-1.5">
                   <p className="text-[10px] uppercase tracking-wider font-bold text-emerald-300">
-                    Free Instant Verification Code (Valid 5 mins)
+                    Instant Verification Code (Valid 5 mins)
                   </p>
                   <p className="text-xl font-mono font-black tracking-[0.3em] text-white">
                     {generatedOtpPreview}
