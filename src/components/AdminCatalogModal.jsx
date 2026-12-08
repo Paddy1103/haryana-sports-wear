@@ -60,7 +60,9 @@ export default function AdminCatalogModal() {
     deleteProduct, 
     resetToDefaultCatalog,
     orders,
-    updateOrderStatus
+    updateOrderStatus,
+    logout,
+    setIsAuthModalOpen
   } = useCart();
 
   const [activeTab, setActiveTab] = useState('catalog'); // 'catalog', 'orders', 'form'
@@ -421,9 +423,23 @@ export default function AdminCatalogModal() {
           </div>
         )}
         {errorMessage && (
-          <div className="bg-red-500/10 border-b border-red-500/30 px-6 py-2.5 text-xs text-red-400 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-            <span className="font-semibold">{errorMessage}</span>
+          <div className="bg-red-500/10 border-b border-red-500/30 px-6 py-2.5 text-xs text-red-400 flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span className="font-semibold">{errorMessage}</span>
+            </div>
+            {errorMessage.toLowerCase().includes('pin') && (
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  setIsAuthModalOpen(true);
+                }}
+                className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] transition-colors"
+              >
+                Re-login as Admin
+              </button>
+            )}
           </div>
         )}
 

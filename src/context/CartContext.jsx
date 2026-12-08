@@ -65,7 +65,13 @@ export function CartProvider({ children }) {
   const [user, setUser] = useState(() => {
     try {
       const saved = localStorage.getItem('hsw_user');
-      return saved ? JSON.parse(saved) : { phone: '', name: '', role: 'guest', isLoggedIn: false, adminPin: '' };
+      if (!saved) return { phone: '', name: '', role: 'guest', isLoggedIn: false, adminPin: '' };
+      const parsed = JSON.parse(saved);
+      // Invalidate legacy admin sessions saved before adminPin verification existed
+      if (parsed?.role === 'admin' && !parsed?.adminPin) {
+        return { phone: '', name: '', role: 'guest', isLoggedIn: false, adminPin: '' };
+      }
+      return parsed;
     } catch {
       return { phone: '', name: '', role: 'guest', isLoggedIn: false, adminPin: '' };
     }
