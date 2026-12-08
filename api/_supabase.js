@@ -1,0 +1,134 @@
+import { createClient } from '@supabase/supabase-js';
+
+export const STORAGE_BUCKET = process.env.SUPABASE_STORAGE_BUCKET || 'product-media';
+
+export function getSupabaseAdmin() {
+  const url =
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!url || !serviceKey) {
+    return null;
+  }
+
+  return createClient(url, serviceKey, {
+    auth: { persistSession: false }
+  });
+}
+
+export function getExpectedAdminPin() {
+  return process.env.ADMIN_PIN || '9416';
+}
+
+export function verifyAdminRequest(req) {
+  const providedPin = String(req.headers['x-admin-pin'] || '').trim();
+  const expectedPin = String(getExpectedAdminPin()).trim();
+  return Boolean(providedPin && providedPin === expectedPin);
+}
+
+export async function readJsonBody(req) {
+  if (req.body && typeof req.body === 'object') {
+    return req.body;
+  }
+  if (typeof req.body === 'string' && req.body.trim()) {
+    return JSON.parse(req.body);
+  }
+  const chunks = [];
+  for await (const chunk of req) {
+    chunks.push(chunk);
+  }
+  const raw = Buffer.concat(chunks).toString('utf8');
+  return raw ? JSON.parse(raw) : {};
+}
+
+export function dbRowToProduct(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    tagline: row.tagline || '',
+    category: row.category,
+    sport: row.sport,
+    gender: row.gender || 'Unisex',
+    price: Number(row.price),
+    originalPrice: row.original_price != null ? Number(row.original_price) : undefined,
+    discount: row.discount || '',
+    rating: row.rating != null ? Number(row.rating) : 5.0,
+    reviewsCount: row.reviews_count != null ? Number(row.reviews_count) : 1,
+    badge: row.badge || '',
+    inStock: row.in_stock ?? true,
+    featured: row.featured ?? false,
+    image: row.image,
+    images: Array.isArray(row.images) ? row.images : [row.image].filter(Boolean),
+    videoUrl: row.video_url || '',
+    sizes: Array.isArray(row.sizes) ? row.sizes : ['M', 'L', 'XL'],
+    colors: Array.isArray(row.colors) ? row.colors : [],
+    features: Array.isArray(row.features) ? row.features : [],
+    techSpecs: Array.isArray(row.tech_specs) ? row.tech_specs : [],
+    care: Array.isArray(row.care) ? row.care : [],
+    description: row.description || ''
+  };
+}
+
+export function productToDbRow(product) {
+  const price = Number(product.price) || 0;
+  const originalPrice = product.originalPrice != null ? Number(product.originalPrice) : null;
+  const discount =
+    originalPrice && price < originalPrice
+      ? `${Math.round(((originalPrice - price) / originalPrice) * 100)}% OFF`
+      : product.discount || 'Special Price';
+
+  const primaryImage = product.image || '';
+  const colors = Array.isArray(product.colors) && product.colors.length > 0
+    ? product.colors
+    : [{ name: 'Standard', hex: '#334155', image: primaryImage }];
+
+  return {
+    id: product.id,
+    name: String(product.name || '').trim(),
+    tagline: product.tagline || '',
+    category: product.category || 'airforce',
+    sport: product.sport || 'Indian Air Force (IAF)',
+    gender: product.gender || 'Unisex',
+    price,
+    original_price: originalPrice,
+    discount,
+    rating: product.rating != null ? Number(product.rating) : 5.0,
+    reviews_count: product.reviewsCount != null ? Number(product.reviewsCount) : 1,
+    badge: product.badge || '',
+    in_stock: product.inStock ?? true,
+    featured: product.featured ?? false,
+    image: primaryImage,
+    images: Array.isArray(product.images) && product.images.length > 0
+      ? product.images
+      : [primaryImage].filter(Boolean),
+    video_url: product.videoUrl || '',
+    sizes: Array.isArray(product.sizes) && product.sizes.length > 0 ? product.sizes : ['M', 'L', 'XL'],
+    colors,
+    features: Array.isArray(product.features) ? product.features : [],
+    tech_specs: Array.isArray(product.techSpecs) ? product.techSpecs : [],
+    care: Array.isArray(product.care) ? product.care : [],
+    description: product.description || '',
+    updated_at: new Date().toISOString()
+  };
+}
+
+export function dbRowToOrder(row) {
+  if (!row) return null;
+  return {
+    orderNumber: row.order_number,
+    date: row.date || row.created_at,
+    items: Array.isArray(row.items) ? row.items : [],
+    subtotal: Number(row.subtotal),
+    couponDiscount: Number(row.coupon_discount || 0),
+    couponCode: row.coupon_code || null,
+    shippingCost: Number(row.shipping_cost || 0),
+    finalTotal: Number(row.final_total),
+    customer: row.customer || {},
+    paymentMethod: row.payment_method,
+    paymentStatus: row.payment_status,
+    status: row.status
+  };
+}

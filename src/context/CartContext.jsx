@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { INITIAL_PRODUCTS } from '../data/products';
 
 const CartContext = createContext();
@@ -12,8 +12,43 @@ const COUPONS = {
   'SOLDIER': { flatDiscount: 200, description: '₹200 Off for Service Personnel' }
 };
 
+function normalizeProductPayload(productData, existingProduct = null) {
+  const price = Number(productData.price) || 0;
+  const originalPrice = productData.originalPrice ? Number(productData.originalPrice) : null;
+  const discountStr =
+    originalPrice && price < originalPrice
+      ? `${Math.round(((originalPrice - price) / originalPrice) * 100)}% OFF`
+      : 'Special Price';
+
+  const primaryImage = productData.image || existingProduct?.image || '';
+
+  // Keep primary color image aligned with uploaded/chosen main image unless custom multi-color images differ
+  let colors = Array.isArray(productData.colors) && productData.colors.length > 0
+    ? productData.colors.map((c, idx) =>
+        idx === 0
+          ? { ...c, image: primaryImage }
+          : c
+      )
+    : [{ name: 'Standard', hex: '#334155', image: primaryImage }];
+
+  const images = Array.isArray(productData.images) && productData.images.length > 0
+    ? [primaryImage, ...productData.images.filter(img => img && img !== primaryImage)]
+    : [primaryImage].filter(Boolean);
+
+  return {
+    ...existingProduct,
+    ...productData,
+    price,
+    originalPrice: originalPrice || price,
+    image: primaryImage,
+    images,
+    colors,
+    discount: discountStr
+  };
+}
+
 export function CartProvider({ children }) {
-  // 1. Dynamic Catalog (Admin can add/edit/delete)
+  // 1. Dynamic Catalog (Synced with Supabase on Vercel when configured; falls back to localStorage)
   const [products, setProducts] = useState(() => {
     try {
       const saved = localStorage.getItem('hsw_dynamic_products');
@@ -22,14 +57,16 @@ export function CartProvider({ children }) {
       return INITIAL_PRODUCTS;
     }
   });
+  const [storageMode, setStorageMode] = useState('checking'); // 'checking' | 'supabase' | 'local'
+  const [isCatalogLoading, setIsCatalogLoading] = useState(true);
 
   // 2. Phone Authentication (User & Admin)
   const [user, setUser] = useState(() => {
     try {
       const saved = localStorage.getItem('hsw_user');
-      return saved ? JSON.parse(saved) : { phone: '', name: '', role: 'guest', isLoggedIn: false };
+      return saved ? JSON.parse(saved) : { phone: '', name: '', role: 'guest', isLoggedIn: false, adminPin: '' };
     } catch {
-      return { phone: '', name: '', role: 'guest', isLoggedIn: false };
+      return { phone: '', name: '', role: 'guest', isLoggedIn: false, adminPin: '' };
     }
   });
 
@@ -73,12 +110,67 @@ export function CartProvider({ children }) {
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [latestOrder, setLatestOrder] = useState(null);
 
-  // Save changes to localStorage
+  // Load live catalog from Vercel /api/products (Supabase)
+  const refreshProducts = useCallback(async () => {
+    setIsCatalogLoading(true);
+    try {
+      const res = await fetch('/api/products', { cache: 'no-store' });
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        setStorageMode('local');
+        return;
+      }
+
+      const data = await res.json();
+      if (data.configured && Array.isArray(data.products)) {
+        setStorageMode('supabase');
+        setProducts(data.products);
+      } else {
+        setStorageMode('local');
+      }
+    } catch {
+      setStorageMode('local');
+    } finally {
+      setIsCatalogLoading(false);
+    }
+  }, []);
+
+  const refreshOrders = useCallback(async (pinOverride = null) => {
+    const activePin = pinOverride || user?.adminPin;
+    if (!activePin) return;
+
+    try {
+      const res = await fetch('/api/orders', {
+        headers: { 'x-admin-pin': activePin },
+        cache: 'no-store'
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) return;
+      const data = await res.json();
+      if (data.configured && Array.isArray(data.orders)) {
+        setOrders(data.orders);
+      }
+    } catch (err) {
+      console.error('Failed to fetch orders:', err);
+    }
+  }, [user?.adminPin]);
+
+  useEffect(() => {
+    refreshProducts();
+  }, [refreshProducts]);
+
+  useEffect(() => {
+    if (storageMode === 'supabase' && user?.role === 'admin' && user?.adminPin) {
+      refreshOrders(user.adminPin);
+    }
+  }, [storageMode, user?.role, user?.adminPin, refreshOrders]);
+
+  // Save local fallback state to localStorage
   useEffect(() => {
     try {
       localStorage.setItem('hsw_dynamic_products', JSON.stringify(products));
     } catch (e) {
-      console.error(e);
+      console.error('localStorage products save failed (quota exceeded?):', e);
     }
   }, [products]);
 
@@ -115,21 +207,25 @@ export function CartProvider({ children }) {
   }, [orders]);
 
   // Auth Methods
-  const loginWithPhone = (phone, name = '', asAdmin = false) => {
+  const loginWithPhone = (phone, name = '', asAdmin = false, adminPin = '') => {
     const cleanPhone = phone.replace(/[^0-9]/g, '');
-    const isAdminUser = asAdmin || cleanPhone === OFFICIAL_PHONE || cleanPhone === '9416939441';
-    
+    const isAdminUser = Boolean(asAdmin);
+
     const newUser = {
       phone: cleanPhone,
       name: name || (isAdminUser ? 'Store Admin' : 'Customer'),
       role: isAdminUser ? 'admin' : 'customer',
-      isLoggedIn: true
+      isLoggedIn: true,
+      adminPin: isAdminUser ? adminPin : ''
     };
 
     setUser(newUser);
     setIsAuthModalOpen(false);
 
-    // If there was an action waiting for auth, execute it
+    if (isAdminUser && storageMode === 'supabase' && adminPin) {
+      refreshOrders(adminPin);
+    }
+
     if (authCallback) {
       authCallback();
       setAuthCallback(null);
@@ -137,7 +233,7 @@ export function CartProvider({ children }) {
   };
 
   const logout = () => {
-    setUser({ phone: '', name: '', role: 'guest', isLoggedIn: false });
+    setUser({ phone: '', name: '', role: 'guest', isLoggedIn: false, adminPin: '' });
     setIsAdminModalOpen(false);
   };
 
@@ -151,48 +247,157 @@ export function CartProvider({ children }) {
     }
   };
 
-  // Admin Catalog Methods
-  const addProduct = (productData) => {
-    const newId = 'hsw-' + Date.now();
-    const discountStr = productData.originalPrice && productData.price < productData.originalPrice
-      ? `${Math.round(((productData.originalPrice - productData.price) / productData.originalPrice) * 100)}% OFF`
-      : 'Special Price';
+  // Upload photo/video directly to Supabase Storage via signed URL when on Vercel+Supabase
+  const uploadProductMedia = async (file, folder = 'images') => {
+    if (!file) throw new Error('No file selected');
 
-    const newProd = {
-      id: newId,
+    if (storageMode === 'supabase') {
+      const res = await fetch('/api/upload-url', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': user.adminPin || ''
+        },
+        body: JSON.stringify({
+          fileName: file.name,
+          contentType: file.type,
+          folder
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to get upload URL');
+      }
+
+      const uploadRes = await fetch(data.signedUrl, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': file.type || 'application/octet-stream',
+          'x-upsert': 'true'
+        },
+        body: file
+      });
+
+      if (!uploadRes.ok) {
+        throw new Error('Media upload to Supabase Storage failed.');
+      }
+
+      return data.publicUrl;
+    }
+
+    // Local browser fallback (no Supabase configured yet)
+    if (folder === 'videos' && file.size > 3 * 1024 * 1024) {
+      return URL.createObjectURL(file);
+    }
+
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        if (event.target?.result) resolve(event.target.result);
+        else reject(new Error('Could not read file'));
+      };
+      reader.onerror = () => reject(new Error('Could not read file'));
+      reader.readAsDataURL(file);
+    });
+  };
+
+  // Admin Catalog Methods
+  const addProduct = async (productData) => {
+    const newId = 'hsw-' + Date.now();
+    const baseProd = normalizeProductPayload({
       rating: 5.0,
       reviewsCount: 1,
       inStock: true,
+      featured: true,
       ...productData,
-      discount: discountStr
-    };
+      id: newId
+    });
 
-    setProducts(prev => [newProd, ...prev]);
-    return newProd;
+    if (storageMode === 'supabase') {
+      const res = await fetch('/api/products', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': user.adminPin || ''
+        },
+        body: JSON.stringify(baseProd)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to publish product to Supabase');
+      }
+      setProducts(prev => [data.product, ...prev]);
+      return data.product;
+    }
+
+    setProducts(prev => [baseProd, ...prev]);
+    return baseProd;
   };
 
-  const updateProduct = (id, updatedData) => {
-    setProducts(prev =>
-      prev.map(item => {
-        if (item.id === id) {
-          const price = updatedData.price ?? item.price;
-          const originalPrice = updatedData.originalPrice ?? item.originalPrice;
-          const discountStr = originalPrice && price < originalPrice
-            ? `${Math.round(((originalPrice - price) / originalPrice) * 100)}% OFF`
-            : item.discount;
+  const updateProduct = async (id, updatedData) => {
+    const existing = products.find(p => p.id === id) || {};
+    const merged = normalizeProductPayload({ ...existing, ...updatedData, id }, existing);
 
-          return { ...item, ...updatedData, discount: discountStr };
+    if (storageMode === 'supabase') {
+      const res = await fetch('/api/products', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': user.adminPin || ''
+        },
+        body: JSON.stringify(merged)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to update product in Supabase');
+      }
+      setProducts(prev => prev.map(item => (item.id === id ? data.product : item)));
+      return data.product;
+    }
+
+    setProducts(prev => prev.map(item => (item.id === id ? merged : item)));
+    return merged;
+  };
+
+  const deleteProduct = async (id) => {
+    if (storageMode === 'supabase') {
+      const res = await fetch(`/api/products?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: {
+          'x-admin-pin': user.adminPin || ''
         }
-        return item;
-      })
-    );
-  };
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to delete product from Supabase');
+      }
+    }
 
-  const deleteProduct = (id) => {
     setProducts(prev => prev.filter(p => p.id !== id));
+    setCart(prev => prev.filter(item => item.id !== id));
+    setWishlist(prev => prev.filter(wId => wId !== id));
+    setQuickViewProduct(prev => (prev?.id === id ? null : prev));
   };
 
-  const resetToDefaultCatalog = () => {
+  const resetToDefaultCatalog = async () => {
+    if (storageMode === 'supabase') {
+      const res = await fetch('/api/products?action=reset', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': user.adminPin || ''
+        },
+        body: JSON.stringify({ items: INITIAL_PRODUCTS })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to reset catalog in Supabase');
+      }
+      setProducts(data.products);
+      return;
+    }
+
     setProducts(INITIAL_PRODUCTS);
   };
 
@@ -200,9 +405,9 @@ export function CartProvider({ children }) {
   const addToCart = (product, size, color, quantity = 1, customDetails = null) => {
     const colorObj = color || (product.colors && product.colors[0]) || { name: 'Standard', hex: '#334155' };
     const chosenSize = size || (product.sizes && product.sizes[0]) || 'L';
-    
-    const itemKey = customDetails 
-      ? `${product.id}-${chosenSize}-${customDetails.playerName}-${customDetails.playerNumber}` 
+
+    const itemKey = customDetails
+      ? `${product.id}-${chosenSize}-${customDetails.playerName}-${customDetails.playerNumber}`
       : `${product.id}-${chosenSize}-${colorObj.name}`;
 
     setCart(prev => {
@@ -330,18 +535,43 @@ export function CartProvider({ children }) {
     setOrders(prev => [orderData, ...prev]);
     setLatestOrder(orderData);
     clearCart();
+
+    // Persist order to Supabase in production
+    if (storageMode === 'supabase') {
+      fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(orderData)
+      }).catch(err => console.error('Failed to save order to Supabase:', err));
+    }
+
     return orderData;
   };
 
-  const updateOrderStatus = (orderNumber, newStatus) => {
+  const updateOrderStatus = async (orderNumber, newStatus) => {
     setOrders(prev =>
-      prev.map(o => o.orderNumber === orderNumber ? { ...o, status: newStatus } : o)
+      prev.map(o => (o.orderNumber === orderNumber ? { ...o, status: newStatus } : o))
     );
+
+    if (storageMode === 'supabase') {
+      try {
+        await fetch('/api/orders', {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-pin': user.adminPin || ''
+          },
+          body: JSON.stringify({ orderNumber, status: newStatus })
+        });
+      } catch (err) {
+        console.error('Failed to update order status in Supabase:', err);
+      }
+    }
   };
 
   // Format and launch WhatsApp message for an order
   const sendOrderToWhatsApp = (order) => {
-    const itemList = order.items.map((it, idx) => 
+    const itemList = order.items.map((it, idx) =>
       `${idx + 1}. *${it.name}* (Qty: ${it.quantity}, Size: ${it.size}, Color: ${it.color?.name || 'Standard'}) - ₹${it.price * it.quantity}`
     ).join('%0A');
 
@@ -371,11 +601,16 @@ export function CartProvider({ children }) {
       value={{
         // Products & Dynamic Catalog
         products,
+        storageMode,
+        isCatalogLoading,
+        refreshProducts,
+        refreshOrders,
+        uploadProductMedia,
         addProduct,
         updateProduct,
         deleteProduct,
         resetToDefaultCatalog,
-        
+
         // Phone Auth
         user,
         loginWithPhone,

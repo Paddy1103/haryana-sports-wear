@@ -41,7 +41,31 @@ export default function PhoneAuthModal() {
 
   const cleanPhoneDigits = phone.replace(/[^0-9]/g, '');
 
-  const handleSendOtp = (e) => {
+  const verifyAdminPin = async (pinToCheck) => {
+    const trimmed = String(pinToCheck || '').trim();
+    if (!trimmed) {
+      return { ok: false, error: 'Please enter the Admin Security PIN.' };
+    }
+    try {
+      const res = await fetch('/api/admin-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: cleanPhoneDigits, pin: trimmed })
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = await res.json();
+        return { ok: Boolean(res.ok && data.ok), error: data.error || 'Incorrect Admin Security PIN.' };
+      }
+    } catch {
+      // Fallback to local demo PIN check when running plain Vite dev server
+    }
+    return trimmed === '9416'
+      ? { ok: true }
+      : { ok: false, error: 'Incorrect Admin Security PIN. (Default demo PIN is 9416)' };
+  };
+
+  const handleSendOtp = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -50,10 +74,13 @@ export default function PhoneAuthModal() {
       return;
     }
 
-    // If admin mode or admin phone is used
-    if (isAdminMode || cleanPhoneDigits === OFFICIAL_PHONE) {
-      if (adminPin !== '9416' && cleanPhoneDigits !== OFFICIAL_PHONE) {
-        setError('Incorrect Admin Security PIN. (Default demo PIN is 9416)');
+    const wantsAdmin = isAdminMode || cleanPhoneDigits === OFFICIAL_PHONE;
+    if (wantsAdmin) {
+      setLoading(true);
+      const pinCheck = await verifyAdminPin(adminPin);
+      if (!pinCheck.ok) {
+        setError(pinCheck.error);
+        setLoading(false);
         return;
       }
     }
@@ -62,12 +89,11 @@ export default function PhoneAuthModal() {
     setTimeout(() => {
       setLoading(false);
       setStep('otp');
-      // Prefill simulated OTP for ease of test
       setOtp('123456');
-    }, 600);
+    }, 350);
   };
 
-  const handleVerifyOtp = (e) => {
+  const handleVerifyOtp = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -76,13 +102,24 @@ export default function PhoneAuthModal() {
       return;
     }
 
+    const isOfficialAdmin = (cleanPhoneDigits === OFFICIAL_PHONE || isAdminMode) && Boolean(adminPin.trim());
     setLoading(true);
+
+    if (isOfficialAdmin) {
+      const pinCheck = await verifyAdminPin(adminPin);
+      if (!pinCheck.ok) {
+        setLoading(false);
+        setStep('phone');
+        setError(pinCheck.error);
+        return;
+      }
+    }
+
     setTimeout(() => {
       setLoading(false);
-      const isOfficialAdmin = cleanPhoneDigits === OFFICIAL_PHONE || (isAdminMode && adminPin === '9416');
-      loginWithPhone(cleanPhoneDigits, name, isOfficialAdmin);
+      loginWithPhone(cleanPhoneDigits, name, isOfficialAdmin, isOfficialAdmin ? adminPin.trim() : '');
       handleClose();
-    }, 500);
+    }, 350);
   };
 
   const handleQuickAdminLogin = () => {

@@ -22,7 +22,9 @@ import {
   Upload,
   FileVideo,
   FileImage,
-  RefreshCw
+  RefreshCw,
+  Database,
+  AlertCircle
 } from 'lucide-react';
 import { useCart, OFFICIAL_PHONE } from '../context/CartContext';
 
@@ -48,6 +50,10 @@ export default function AdminCatalogModal() {
     isAdminModalOpen, 
     setIsAdminModalOpen, 
     products, 
+    storageMode,
+    refreshProducts,
+    refreshOrders,
+    uploadProductMedia,
     addProduct, 
     updateProduct, 
     deleteProduct, 
@@ -59,6 +65,11 @@ export default function AdminCatalogModal() {
   const [activeTab, setActiveTab] = useState('catalog'); // 'catalog', 'orders', 'form'
   const [editingId, setEditingId] = useState(null);
   const [successMessage, setSuccessMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const [imageUploadSource, setImageUploadSource] = useState('file'); // 'file' or 'url'
   const [videoUploadSource, setVideoUploadSource] = useState('file'); // 'file' or 'url'
 
@@ -69,7 +80,7 @@ export default function AdminCatalogModal() {
   const initialForm = {
     name: '',
     tagline: '',
-    sport: 'Indian Air Force',
+    sport: 'Indian Air Force (IAF)',
     category: 'airforce',
     gender: 'Unisex',
     price: 1999,
@@ -79,8 +90,7 @@ export default function AdminCatalogModal() {
     videoUrl: PRESET_VIDEOS[0].url,
     sizes: ['M', 'L', 'XL'],
     colors: [
-      { name: 'Sage Green', hex: '#526E48', image: PRESET_IMAGES[0].url },
-      { name: 'Navy Blue', hex: '#1E293B', image: PRESET_IMAGES[2].url }
+      { name: 'Standard Navy', hex: '#1E293B', image: PRESET_IMAGES[0].url }
     ],
     features: ['Durable ripstop fabric', 'Reinforced stitching', 'Breathable moisture-wicking weave'],
     description: 'High-quality sportswear and uniforms supplied to Air Force, Army, and Navy personnel from Halwara, Ludhiana.'
@@ -90,27 +100,45 @@ export default function AdminCatalogModal() {
 
   if (!isAdminModalOpen) return null;
 
+  const showSuccess = (msg) => {
+    setErrorMessage('');
+    setSuccessMessage(msg);
+    setTimeout(() => setSuccessMessage(''), 3500);
+  };
+
+  const showError = (msg) => {
+    setSuccessMessage('');
+    setErrorMessage(msg);
+  };
+
   const handleOpenAddForm = () => {
     setEditingId(null);
+    setErrorMessage('');
     setFormData(initialForm);
     setActiveTab('form');
   };
 
   const handleOpenEditForm = (prod) => {
     setEditingId(prod.id);
+    setErrorMessage('');
+    const primaryImage = prod.image || PRESET_IMAGES[0].url;
+    const existingColors = Array.isArray(prod.colors) && prod.colors.length > 0
+      ? prod.colors.map((c, idx) => (idx === 0 ? { ...c, image: c.image || primaryImage } : c))
+      : [{ name: 'Standard', hex: '#334155', image: primaryImage }];
+
     setFormData({
       name: prod.name || '',
       tagline: prod.tagline || '',
-      sport: prod.sport || 'Indian Air Force',
+      sport: prod.sport || 'Indian Air Force (IAF)',
       category: prod.category || 'airforce',
       gender: prod.gender || 'Unisex',
       price: prod.price || 1999,
       originalPrice: prod.originalPrice || Math.round(prod.price * 1.3),
       badge: prod.badge || 'Featured',
-      image: prod.image || PRESET_IMAGES[0].url,
+      image: primaryImage,
       videoUrl: prod.videoUrl || '',
       sizes: prod.sizes || ['M', 'L', 'XL'],
-      colors: prod.colors || [{ name: 'Standard', hex: '#334155' }],
+      colors: existingColors,
       features: prod.features || ['Premium fabric', 'Quality tested'],
       description: prod.description || ''
     });
@@ -127,84 +155,122 @@ export default function AdminCatalogModal() {
     });
   };
 
+  const updatePrimaryImage = (newUrl) => {
+    setFormData(prev => {
+      const updatedColors = Array.isArray(prev.colors) && prev.colors.length > 0
+        ? prev.colors.map((c, idx) => (idx === 0 ? { ...c, image: newUrl } : c))
+        : [{ name: 'Standard', hex: '#334155', image: newUrl }];
+      return {
+        ...prev,
+        image: newUrl,
+        colors: updatedColors
+      };
+    });
+  };
+
   // Image Upload from PC or Mobile
-  const handleImageFileChange = (e) => {
+  const handleImageFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      if (event.target?.result) {
-        setFormData(prev => ({
-          ...prev,
-          image: event.target.result
-        }));
-        setSuccessMessage('Image loaded successfully from device!');
-        setTimeout(() => setSuccessMessage(''), 2500);
-      }
-    };
-    reader.readAsDataURL(file);
+    setIsUploadingImage(true);
+    setErrorMessage('');
+    try {
+      const uploadedUrl = await uploadProductMedia(file, 'images');
+      updatePrimaryImage(uploadedUrl);
+      showSuccess(
+        storageMode === 'supabase'
+          ? 'Photo uploaded to Supabase Storage!'
+          : 'Image loaded from device (local demo mode).'
+      );
+    } catch (err) {
+      showError(err.message || 'Image upload failed.');
+    } finally {
+      setIsUploadingImage(false);
+    }
   };
 
   // Video Upload from PC or Mobile
-  const handleVideoFileChange = (e) => {
+  const handleVideoFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // If file is under 6MB, convert to base64 DataURL for persistence; otherwise use local ObjectURL
-    if (file.size <= 6 * 1024 * 1024) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        if (event.target?.result) {
-          setFormData(prev => ({
-            ...prev,
-            videoUrl: event.target.result
-          }));
-          setSuccessMessage('Video loaded successfully from device!');
-          setTimeout(() => setSuccessMessage(''), 2500);
-        }
-      };
-      reader.readAsDataURL(file);
-    } else {
-      const objectUrl = URL.createObjectURL(file);
+    setIsUploadingVideo(true);
+    setErrorMessage('');
+    try {
+      const uploadedUrl = await uploadProductMedia(file, 'videos');
       setFormData(prev => ({
         ...prev,
-        videoUrl: objectUrl
+        videoUrl: uploadedUrl
       }));
-      setSuccessMessage('Video linked successfully from device!');
-      setTimeout(() => setSuccessMessage(''), 2500);
+      showSuccess(
+        storageMode === 'supabase'
+          ? 'Video uploaded to Supabase Storage!'
+          : 'Video loaded from device (local demo mode).'
+      );
+    } catch (err) {
+      showError(err.message || 'Video upload failed.');
+    } finally {
+      setIsUploadingVideo(false);
     }
   };
 
-  const handleSaveProduct = (e) => {
+  const handleSaveProduct = async (e) => {
     e.preventDefault();
     if (!formData.name.trim()) return;
-
-    if (editingId) {
-      updateProduct(editingId, formData);
-      setSuccessMessage(`Updated "${formData.name}" in catalogue!`);
-    } else {
-      addProduct(formData);
-      setSuccessMessage(`Added "${formData.name}" to live catalogue!`);
+    if (!formData.sizes || formData.sizes.length === 0) {
+      showError('Please select at least one available size.');
+      return;
     }
 
-    setTimeout(() => setSuccessMessage(''), 3000);
-    setActiveTab('catalog');
-  };
-
-  const handleDelete = (id, name) => {
-    if (window.confirm(`Are you sure you want to remove "${name}" from the live catalogue?`)) {
-      deleteProduct(id);
-      setSuccessMessage(`Removed "${name}" from catalogue.`);
-      setTimeout(() => setSuccessMessage(''), 3000);
+    setIsSaving(true);
+    setErrorMessage('');
+    try {
+      if (editingId) {
+        await updateProduct(editingId, formData);
+        showSuccess(`Updated "${formData.name}" in live catalogue!`);
+      } else {
+        await addProduct(formData);
+        showSuccess(`Published "${formData.name}" to live catalogue!`);
+      }
+      setActiveTab('catalog');
+    } catch (err) {
+      showError(err.message || 'Could not save product.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const handleResetCatalog = () => {
-    if (window.confirm('Reset catalogue to the 5 default items?')) {
-      resetToDefaultCatalog();
-      setSuccessMessage('Restored 5 default items.');
-      setTimeout(() => setSuccessMessage(''), 3000);
+  const handleDelete = async (id, name) => {
+    if (!window.confirm(`Are you sure you want to remove "${name}" from the live catalogue?`)) {
+      return;
+    }
+
+    setDeletingId(id);
+    setErrorMessage('');
+    try {
+      await deleteProduct(id);
+      showSuccess(`Removed "${name}" from catalogue.`);
+    } catch (err) {
+      showError(err.message || 'Could not delete item.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleResetCatalog = async () => {
+    if (!window.confirm('Reset catalogue to the 5 default items?')) {
+      return;
+    }
+    setIsSaving(true);
+    setErrorMessage('');
+    try {
+      await resetToDefaultCatalog();
+      showSuccess('Restored 5 default items.');
+    } catch (err) {
+      showError(err.message || 'Could not reset catalogue.');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -244,6 +310,34 @@ export default function AdminCatalogModal() {
           </div>
 
           <div className="flex items-center gap-2 self-end sm:self-center">
+            <span
+              className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full border ${
+                storageMode === 'supabase'
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                  : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+              }`}
+              title={
+                storageMode === 'supabase'
+                  ? 'Changes publish directly to Supabase PostgreSQL + Storage for all Vercel visitors'
+                  : 'Currently running in browser localStorage demo mode (connect Supabase in Vercel for global publishing)'
+              }
+            >
+              <Database className="w-3 h-3" />
+              <span>{storageMode === 'supabase' ? 'Supabase Live' : 'Local Demo Mode'}</span>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => {
+                refreshProducts();
+                refreshOrders();
+              }}
+              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              title="Sync latest products & orders"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
+
             <button
               onClick={() => setIsAdminModalOpen(false)}
               className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
@@ -310,11 +404,17 @@ export default function AdminCatalogModal() {
           )}
         </div>
 
-        {/* Feedback Message */}
+        {/* Feedback Messages */}
         {successMessage && (
           <div className="bg-emerald-500/10 border-b border-emerald-500/30 px-6 py-2.5 text-xs text-emerald-400 flex items-center gap-2">
-            <Check className="w-4 h-4" />
+            <Check className="w-4 h-4 flex-shrink-0" />
             <span className="font-semibold">{successMessage}</span>
+          </div>
+        )}
+        {errorMessage && (
+          <div className="bg-red-500/10 border-b border-red-500/30 px-6 py-2.5 text-xs text-red-400 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span className="font-semibold">{errorMessage}</span>
           </div>
         )}
 
@@ -407,7 +507,8 @@ export default function AdminCatalogModal() {
 
                       <button
                         onClick={() => handleDelete(prod.id, prod.name)}
-                        className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/30 transition-colors"
+                        disabled={deletingId === prod.id}
+                        className="p-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/30 transition-colors disabled:opacity-50"
                         title="Delete Item"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -593,11 +694,10 @@ export default function AdminCatalogModal() {
                       onChange={(e) => setFormData({ ...formData, sport: e.target.value })}
                       className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
                     >
-                      <option value="Indian Air Force">Indian Air Force</option>
+                      <option value="Indian Air Force (IAF)">Indian Air Force (IAF)</option>
                       <option value="Indian Army">Indian Army</option>
                       <option value="Indian Navy">Indian Navy</option>
-                      <option value="Physical Training">Physical Training & Fitness</option>
-                      <option value="Tracksuits & Warmups">Tracksuits & Warmups</option>
+                      <option value="Physical Training & Conditioning">Physical Training & Conditioning</option>
                     </select>
                   </div>
 
@@ -611,10 +711,10 @@ export default function AdminCatalogModal() {
                       className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
                     >
                       <option value="airforce">Air Force Apparel</option>
-                      <option value="army">Army Uniforms & Tracksuits</option>
+                      <option value="army">Army Uniforms & PT</option>
                       <option value="navy">Navy Apparel</option>
-                      <option value="combats">Combats & Field Wear</option>
-                      <option value="pt-gear">PT Tracksuits & Conditioning</option>
+                      <option value="tracksuits">Tracksuits & Warmups</option>
+                      <option value="pt-gear">Physical Training (PT) Wear</option>
                     </select>
                   </div>
 
@@ -666,6 +766,57 @@ export default function AdminCatalogModal() {
                       </span>
                       <span className="font-mono font-black text-sm text-emerald-400">
                         {calcDiscountPercent()}% OFF
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Primary Color */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-brand-border/40">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      Primary Color Name
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.colors?.[0]?.name || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setFormData(prev => ({
+                          ...prev,
+                          colors: [
+                            { ...(prev.colors?.[0] || { hex: '#1E293B', image: prev.image }), name: val },
+                            ...(prev.colors?.slice(1) || [])
+                          ]
+                        }));
+                      }}
+                      placeholder="e.g. Air Force Navy, Olive Green"
+                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      Color Swatch
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        value={formData.colors?.[0]?.hex || '#1E293B'}
+                        onChange={(e) => {
+                          const hex = e.target.value;
+                          setFormData(prev => ({
+                            ...prev,
+                            colors: [
+                              { ...(prev.colors?.[0] || { name: 'Standard', image: prev.image }), hex },
+                              ...(prev.colors?.slice(1) || [])
+                            ]
+                          }));
+                        }}
+                        className="h-9 w-12 rounded-lg bg-brand-surface border border-brand-border cursor-pointer"
+                      />
+                      <span className="text-xs font-mono text-slate-400">
+                        {formData.colors?.[0]?.hex || '#1E293B'}
                       </span>
                     </div>
                   </div>
@@ -745,11 +896,12 @@ export default function AdminCatalogModal() {
 
                       <button
                         type="button"
+                        disabled={isUploadingImage}
                         onClick={() => imageFileInputRef.current?.click()}
-                        className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 mx-auto shadow-md"
+                        className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 mx-auto shadow-md disabled:opacity-50"
                       >
                         <Upload className="w-4 h-4" />
-                        <span>Browse / Take Photo</span>
+                        <span>{isUploadingImage ? 'Uploading Photo...' : 'Browse / Take Photo'}</span>
                       </button>
                     </div>
                   ) : (
@@ -757,7 +909,7 @@ export default function AdminCatalogModal() {
                       <input
                         type="url"
                         value={formData.image}
-                        onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+                        onChange={(e) => updatePrimaryImage(e.target.value)}
                         placeholder="https://..."
                         className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
                         required
@@ -768,7 +920,7 @@ export default function AdminCatalogModal() {
                           <button
                             key={idx}
                             type="button"
-                            onClick={() => setFormData({ ...formData, image: p.url })}
+                            onClick={() => updatePrimaryImage(p.url)}
                             className="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded border border-brand-border whitespace-nowrap"
                           >
                             {p.label}
@@ -838,11 +990,12 @@ export default function AdminCatalogModal() {
 
                       <button
                         type="button"
+                        disabled={isUploadingVideo}
                         onClick={() => videoFileInputRef.current?.click()}
-                        className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 mx-auto shadow-md"
+                        className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 mx-auto shadow-md disabled:opacity-50"
                       >
                         <Upload className="w-4 h-4" />
-                        <span>Browse / Record Video</span>
+                        <span>{isUploadingVideo ? 'Uploading Video...' : 'Browse / Record Video'}</span>
                       </button>
                     </div>
                   ) : (
@@ -922,10 +1075,17 @@ export default function AdminCatalogModal() {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-yellow-400 hover:to-amber-300 text-slate-950 font-display font-extrabold uppercase tracking-wider text-xs flex items-center gap-2 shadow-lg"
+                  disabled={isSaving || isUploadingImage || isUploadingVideo}
+                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-yellow-400 hover:to-amber-300 text-slate-950 font-display font-extrabold uppercase tracking-wider text-xs flex items-center gap-2 shadow-lg disabled:opacity-50"
                 >
                   <Check className="w-4 h-4" />
-                  <span>{editingId ? 'Save Changes' : 'Publish Item'}</span>
+                  <span>
+                    {isSaving
+                      ? 'Saving...'
+                      : editingId
+                      ? 'Save Changes'
+                      : 'Publish Item'}
+                  </span>
                 </button>
               </div>
             </form>

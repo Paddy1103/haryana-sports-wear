@@ -36,12 +36,24 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
   const { products } = useCart();
   const catalogProducts = products || PRODUCTS;
 
+  const catalogMaxLimit = useMemo(() => {
+    const highest = catalogProducts.reduce((max, p) => Math.max(max, Number(p.price) || 0), 4000);
+    return Math.ceil(highest / 500) * 500;
+  }, [catalogProducts]);
+
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [selectedSport, setSelectedSport] = useState('All Branches');
   const [selectedGender, setSelectedGender] = useState('All');
   const [sortBy, setSortBy] = useState('featured');
   const [maxPrice, setMaxPrice] = useState(4000);
+  const [hasCustomMaxPrice, setHasCustomMaxPrice] = useState(false);
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
+
+  React.useEffect(() => {
+    if (!hasCustomMaxPrice || maxPrice > catalogMaxLimit) {
+      setMaxPrice(catalogMaxLimit);
+    }
+  }, [catalogMaxLimit, hasCustomMaxPrice, maxPrice]);
 
   // Sync if initialCategory prop changes
   React.useEffect(() => {
@@ -80,10 +92,11 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
     setSelectedSport('All Branches');
     setSelectedGender('All');
     setSortBy('featured');
-    setMaxPrice(4000);
+    setHasCustomMaxPrice(false);
+    setMaxPrice(catalogMaxLimit);
   };
 
-  const isFiltered = selectedCategory !== 'all' || selectedSport !== 'All Branches' || selectedGender !== 'All' || maxPrice < 4000;
+  const isFiltered = selectedCategory !== 'all' || selectedSport !== 'All Branches' || selectedGender !== 'All' || maxPrice < catalogMaxLimit;
 
   return (
     <section id="catalog-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 scroll-mt-32">
@@ -199,10 +212,13 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
               <input
                 type="range"
                 min="800"
-                max="4000"
+                max={catalogMaxLimit}
                 step="100"
                 value={maxPrice}
-                onChange={(e) => setMaxPrice(Number(e.target.value))}
+                onChange={(e) => {
+                  setHasCustomMaxPrice(true);
+                  setMaxPrice(Number(e.target.value));
+                }}
                 className="w-24 accent-amber-400 cursor-pointer"
               />
               <span className="font-bold text-amber-300">₹{maxPrice}</span>
@@ -228,7 +244,7 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
       <div className="flex items-center justify-between mb-6 text-xs text-slate-400">
         <div>
           Showing <span className="font-bold text-white">{filteredProducts.length}</span> of{' '}
-          <span className="font-bold text-white">{PRODUCTS.length}</span> Defence items
+          <span className="font-bold text-white">{catalogProducts.length}</span> Defence items
           {selectedCategory !== 'all' && (
             <span className="text-amber-300 ml-1">in {CATEGORIES.find(c => c.id === selectedCategory)?.name}</span>
           )}

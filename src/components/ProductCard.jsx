@@ -1,13 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Heart, ShoppingBag, Eye, Star, Check, Video } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 
 export default function ProductCard({ product }) {
   const { addToCart, toggleWishlist, isWishlisted, setQuickViewProduct } = useCart();
   
-  const [selectedColor, setSelectedColor] = useState(product.colors ? product.colors[0] : null);
-  const [selectedSize, setSelectedSize] = useState(product.sizes ? product.sizes[0] : 'L');
+  const [selectedColor, setSelectedColor] = useState(product.colors?.[0] || null);
+  const [selectedSize, setSelectedSize] = useState(product.sizes?.[0] || 'L');
   const [isAdded, setIsAdded] = useState(false);
+
+  useEffect(() => {
+    setSelectedColor(product.colors?.[0] || null);
+    setSelectedSize(product.sizes?.[0] || 'L');
+  }, [product.id, product.image, product.colors, product.sizes]);
 
   const isFavorite = isWishlisted(product.id);
 
