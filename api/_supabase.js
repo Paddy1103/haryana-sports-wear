@@ -2,12 +2,30 @@ import { createClient } from '@supabase/supabase-js';
 
 export const STORAGE_BUCKET = process.env.SUPABASE_STORAGE_BUCKET || 'product-media';
 
+function isPublicOrAnonKey(key) {
+  const trimmed = String(key || '').trim();
+  if (trimmed.startsWith('sb_publishable_')) return true;
+  if (trimmed.split('.').length === 3) {
+    try {
+      const payload = JSON.parse(Buffer.from(trimmed.split('.')[1], 'base64url').toString('utf8'));
+      if (payload?.role && payload.role !== 'service_role') {
+        return true;
+      }
+    } catch {
+      // ignore non-JWT keys
+    }
+  }
+  return false;
+}
+
 export function getSupabaseConfigStatus() {
-  const url =
+  const url = (
     process.env.SUPABASE_URL ||
     process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    process.env.VITE_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    process.env.VITE_SUPABASE_URL ||
+    ''
+  ).trim().replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+  const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 
   if (!url && !serviceKey) {
     return { configured: false, reason: 'Missing SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel Environment Variables.' };
@@ -17,6 +35,12 @@ export function getSupabaseConfigStatus() {
   }
   if (!serviceKey) {
     return { configured: false, reason: 'Missing SUPABASE_SERVICE_ROLE_KEY in Vercel Environment Variables.' };
+  }
+  if (isPublicOrAnonKey(serviceKey)) {
+    return {
+      configured: false,
+      reason: 'SUPABASE_SERVICE_ROLE_KEY is set to a public/anon key. Please replace it in Vercel with your Supabase service_role or sb_secret_... secret key and Redeploy.'
+    };
   }
   return { configured: true, url, serviceKey };
 }

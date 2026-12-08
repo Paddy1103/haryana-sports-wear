@@ -53,6 +53,11 @@ create table if not exists public.orders (
 alter table public.products enable row level security;
 alter table public.orders enable row level security;
 
+-- 3b. Ensure service_role has full schema & table privileges
+grant usage on schema public to service_role;
+grant all privileges on table public.products to service_role;
+grant all privileges on table public.orders to service_role;
+
 -- 4. Create Public Storage Bucket for Product Photos & Videos
 insert into storage.buckets (id, name, public, file_size_limit)
 values ('product-media', 'product-media', true, 52428800)
