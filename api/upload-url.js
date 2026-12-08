@@ -43,7 +43,7 @@ export default async function handler(req, res) {
 
     const { data, error } = await supabase.storage
       .from(STORAGE_BUCKET)
-      .createSignedUploadUrl(filePath);
+      .createSignedUploadUrl(filePath, { upsert: true });
 
     if (error) throw error;
 

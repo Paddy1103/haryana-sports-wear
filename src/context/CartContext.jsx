@@ -58,6 +58,7 @@ export function CartProvider({ children }) {
     }
   });
   const [storageMode, setStorageMode] = useState('checking'); // 'checking' | 'supabase' | 'local'
+  const [backendError, setBackendError] = useState('');
   const [isCatalogLoading, setIsCatalogLoading] = useState(true);
 
   // 2. Phone Authentication (User & Admin)
@@ -116,20 +117,30 @@ export function CartProvider({ children }) {
     try {
       const res = await fetch('/api/products', { cache: 'no-store' });
       const contentType = res.headers.get('content-type') || '';
-      if (!res.ok || !contentType.includes('application/json')) {
+      if (!contentType.includes('application/json')) {
         setStorageMode('local');
+        setBackendError('API route /api/products is not active on this server yet (deploy latest commit on Vercel).');
         return;
       }
 
       const data = await res.json();
+      if (!res.ok) {
+        setStorageMode('local');
+        setBackendError(data.error || `Supabase error (${res.status}) — check supabase/schema.sql.`);
+        return;
+      }
+
       if (data.configured && Array.isArray(data.products)) {
         setStorageMode('supabase');
+        setBackendError('');
         setProducts(data.products);
       } else {
         setStorageMode('local');
+        setBackendError(data.reason || 'Supabase environment variables are not set in Vercel.');
       }
     } catch {
       setStorageMode('local');
+      setBackendError('Could not reach /api/products.');
     } finally {
       setIsCatalogLoading(false);
     }
@@ -270,17 +281,21 @@ export function CartProvider({ children }) {
         throw new Error(data.error || 'Failed to get upload URL');
       }
 
+      const formBody = new FormData();
+      formBody.append('cacheControl', '3600');
+      formBody.append('', file);
+
       const uploadRes = await fetch(data.signedUrl, {
         method: 'PUT',
         headers: {
-          'Content-Type': file.type || 'application/octet-stream',
           'x-upsert': 'true'
         },
-        body: file
+        body: formBody
       });
 
       if (!uploadRes.ok) {
-        throw new Error('Media upload to Supabase Storage failed.');
+        const errText = await uploadRes.text().catch(() => '');
+        throw new Error(`Media upload to Supabase Storage failed (${uploadRes.status}): ${errText}`);
       }
 
       return data.publicUrl;
@@ -602,6 +617,7 @@ export function CartProvider({ children }) {
         // Products & Dynamic Catalog
         products,
         storageMode,
+        backendError,
         isCatalogLoading,
         refreshProducts,
         refreshOrders,

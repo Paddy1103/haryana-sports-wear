@@ -51,6 +51,7 @@ export default function AdminCatalogModal() {
     setIsAdminModalOpen, 
     products, 
     storageMode,
+    backendError,
     refreshProducts,
     refreshOrders,
     uploadProductMedia,
@@ -405,6 +406,14 @@ export default function AdminCatalogModal() {
         </div>
 
         {/* Feedback Messages */}
+        {storageMode === 'local' && backendError && (
+          <div className="bg-amber-500/10 border-b border-amber-500/30 px-6 py-2.5 text-xs text-amber-300 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-400" />
+            <span>
+              <strong>Not publishing globally yet:</strong> {backendError}
+            </span>
+          </div>
+        )}
         {successMessage && (
           <div className="bg-emerald-500/10 border-b border-emerald-500/30 px-6 py-2.5 text-xs text-emerald-400 flex items-center gap-2">
             <Check className="w-4 h-4 flex-shrink-0" />

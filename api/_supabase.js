@@ -2,18 +2,32 @@ import { createClient } from '@supabase/supabase-js';
 
 export const STORAGE_BUCKET = process.env.SUPABASE_STORAGE_BUCKET || 'product-media';
 
-export function getSupabaseAdmin() {
+export function getSupabaseConfigStatus() {
   const url =
     process.env.SUPABASE_URL ||
     process.env.NEXT_PUBLIC_SUPABASE_URL ||
     process.env.VITE_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (!url || !serviceKey) {
+  if (!url && !serviceKey) {
+    return { configured: false, reason: 'Missing SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel Environment Variables.' };
+  }
+  if (!url) {
+    return { configured: false, reason: 'Missing SUPABASE_URL in Vercel Environment Variables.' };
+  }
+  if (!serviceKey) {
+    return { configured: false, reason: 'Missing SUPABASE_SERVICE_ROLE_KEY in Vercel Environment Variables.' };
+  }
+  return { configured: true, url, serviceKey };
+}
+
+export function getSupabaseAdmin() {
+  const status = getSupabaseConfigStatus();
+  if (!status.configured) {
     return null;
   }
 
-  return createClient(url, serviceKey, {
+  return createClient(status.url, status.serviceKey, {
     auth: { persistSession: false }
   });
 }

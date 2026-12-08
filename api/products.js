@@ -1,5 +1,6 @@
 import {
   getSupabaseAdmin,
+  getSupabaseConfigStatus,
   verifyAdminRequest,
   readJsonBody,
   dbRowToProduct,
@@ -7,15 +8,20 @@ import {
 } from './_supabase.js';
 
 export default async function handler(req, res) {
+  const configStatus = getSupabaseConfigStatus();
   const supabase = getSupabaseAdmin();
 
   if (!supabase) {
     if (req.method === 'GET') {
-      return res.status(200).json({ configured: false, products: null });
+      return res.status(200).json({
+        configured: false,
+        reason: configStatus.reason,
+        products: null
+      });
     }
     return res.status(503).json({
       configured: false,
-      error: 'Supabase is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Vercel Environment Variables.'
+      error: configStatus.reason
     });
   }
 
