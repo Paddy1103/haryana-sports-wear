@@ -11,19 +11,33 @@ export default function Footer({ onNavigate }) {
   const { setIsOrderTrackingOpen, openAuthModal, user, isAdmin, setIsAdminModalOpen } = useCart();
 
   return (
-    <footer className="bg-slate-950/75 border-t border-brand-border/60 text-slate-400 text-xs">
+    <footer className="bg-[#0b1324] bg-gradient-to-r from-[#FF9933]/12 via-[#0b1324] to-[#138808]/12 text-slate-400 text-xs">
+      {/* Top Tricolour Defence Ribbon */}
+      <div className="grid grid-cols-3 h-1 w-full">
+        <div className="bg-[#FF9933]" />
+        <div className="bg-white" />
+        <div className="bg-[#138808]" />
+      </div>
+
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {/* Brand & Official Contact */}
           <div className="space-y-3">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-full overflow-hidden border-2 border-amber-400 shadow-md flex-shrink-0 bg-slate-900">
+              <div className="w-11 h-11 rounded-full overflow-hidden border-2 border-[#FF9933] shadow-md flex-shrink-0 bg-slate-900">
                 <img src="/logo.jpg" alt="Haryana Sports Wear Logo" className="w-full h-full object-cover" />
               </div>
               <div>
-                <span className="font-display text-lg font-bold tracking-tight text-white uppercase">
-                  HARYANA <span className="text-amber-400">SPORTS WEAR</span>
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-display text-lg font-bold tracking-tight text-white uppercase">
+                    HARYANA <span className="text-[#FF9933]">SPORTS WEAR</span>
+                  </span>
+                  <span className="inline-flex h-3.5 w-1.5 flex-col rounded-sm overflow-hidden">
+                    <span className="flex-1 bg-[#FF9933]" />
+                    <span className="flex-1 bg-white" />
+                    <span className="flex-1 bg-[#138808]" />
+                  </span>
+                </div>
                 <p className="text-[11px] text-amber-300 font-semibold italic">
                   Our Word — Quality Is Our Motto
                 </p>

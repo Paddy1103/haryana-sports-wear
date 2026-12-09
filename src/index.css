@@ -4,18 +4,12 @@
 
 @layer base {
   * {
-    border-color: #1e293b;
+    border-color: #e5e0d5;
   }
 
   body {
-    background-color: #060911;
-    background-image:
-      radial-gradient(ellipse 85% 45% at 50% -10%, rgba(245, 158, 11, 0.13), transparent 70%),
-      radial-gradient(ellipse 60% 45% at 90% 90%, rgba(16, 185, 129, 0.06), transparent 65%),
-      radial-gradient(ellipse 55% 40% at 10% 60%, rgba(59, 130, 246, 0.05), transparent 65%),
-      radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px;
-    background-attachment: fixed;
+    background-color: #faf8f3;
+    color: #0f172a;
   }
 }
 
@@ -25,25 +19,25 @@
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #070a12;
+  background: #ece7dc;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #c5bdb0;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #9e9587;
 }
 
 /* Metallic and glow accents */
 .gold-glow {
-  text-shadow: 0 0 20px rgba(245, 158, 11, 0.4);
+  text-shadow: 0 0 20px rgba(245, 158, 11, 0.35);
 }
 .orange-glow {
-  box-shadow: 0 0 25px -5px rgba(234, 88, 12, 0.4);
+  box-shadow: 0 0 25px -5px rgba(234, 88, 12, 0.35);
 }
 .gold-border-glow {
-  box-shadow: 0 0 15px rgba(245, 158, 11, 0.25);
+  box-shadow: 0 0 15px rgba(245, 158, 11, 0.2);
 }
 
 /* Print styles for GST Tax Invoice */

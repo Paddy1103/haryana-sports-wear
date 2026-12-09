@@ -83,12 +83,24 @@ export default function Navbar({ onNavigate, activeSection }) {
 
   return (
     <>
+      {/* 0. TOP INDIAN TRICOLOUR DEFENCE RIBBON */}
+      <div className="grid grid-cols-3 h-1 w-full">
+        <div className="bg-[#FF9933]" />
+        <div className="bg-white" />
+        <div className="bg-[#138808]" />
+      </div>
+
       {/* 1. TOP ANNOUNCEMENT BAR (Single-line & Clean on Every Screen) */}
-      <div className="bg-gradient-to-r from-slate-950 via-amber-950 to-slate-950 border-b border-amber-500/30 text-white text-[11px] sm:text-xs font-semibold py-1.5 px-3 sm:px-4 overflow-hidden">
+      <div className="bg-[#070d1a] bg-gradient-to-r from-[#FF9933]/20 via-[#0b1324] to-[#138808]/20 border-b border-white/10 text-white text-[11px] sm:text-xs font-semibold py-1.5 px-3 sm:px-4 overflow-hidden">
         <div className="max-w-7xl mx-auto flex items-center justify-between sm:justify-center gap-2 sm:gap-4">
-          <div className="flex items-center gap-1.5 text-amber-300 font-bold truncate">
-            <Shield className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-            <span className="truncate">Defence Uniforms & Sportswear</span>
+          <div className="flex items-center gap-2 font-bold truncate">
+            <span className="inline-flex h-3 w-1.5 flex-col rounded-sm overflow-hidden flex-shrink-0">
+              <span className="flex-1 bg-[#FF9933]" />
+              <span className="flex-1 bg-white" />
+              <span className="flex-1 bg-[#138808]" />
+            </span>
+            <Shield className="w-3.5 h-3.5 text-[#FF9933] flex-shrink-0" />
+            <span className="truncate text-white">Defence Uniforms &amp; Sportswear</span>
             <span className="hidden md:inline text-slate-500">•</span>
             <span className="hidden md:inline text-slate-300 font-normal">Halwara, Ludhiana (141106)</span>
           </div>
@@ -108,7 +120,7 @@ export default function Navbar({ onNavigate, activeSection }) {
       </div>
 
       {/* 2. MAIN STICKY NAVBAR */}
-      <header className="sticky top-0 z-40 w-full bg-[#070b14]/95 border-b border-amber-500/20 transition-all">
+      <header className="sticky top-0 z-40 w-full bg-[#0b1324] bg-gradient-to-r from-[#FF9933]/10 via-[#0b1324] to-[#138808]/10 shadow-lg shadow-slate-950/20 transition-all">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 sm:h-[72px] gap-2 sm:gap-4">
             
@@ -364,7 +376,7 @@ export default function Navbar({ onNavigate, activeSection }) {
         </div>
 
         {/* Desktop Secondary Navigation Strip (Clean single-line links, zero logo overlap) */}
-        <div className="hidden lg:block border-t border-brand-border/50 bg-brand-surface/70">
+        <div className="hidden lg:block border-t border-slate-800/80 bg-[#0f172a]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center justify-between gap-4">
             <nav className="flex items-center gap-1 xl:gap-2 overflow-x-auto scrollbar-none">
               <button
@@ -617,14 +629,26 @@ export default function Navbar({ onNavigate, activeSection }) {
             </div>
           </div>
         )}
+
+        {/* Bottom Tricolour Hairline */}
+        <div className="grid grid-cols-3 h-[3px] w-full">
+          <div className="bg-[#FF9933]" />
+          <div className="bg-white/95" />
+          <div className="bg-[#138808]" />
+        </div>
       </header>
 
       {/* 5. MODERN MOBILE BOTTOM NAVIGATION BAR (Fixed on Mobile Screens for 1-Handed Navigation) */}
       <nav 
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-brand-dark/95 backdrop-blur-xl border-t border-brand-border/80 px-2 py-1 shadow-2xl safe-bottom"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0b1324] shadow-2xl safe-bottom"
         aria-label="Mobile Bottom Navigation"
       >
-        <div className="max-w-md mx-auto grid grid-cols-5 items-center text-center">
+        <div className="grid grid-cols-3 h-[2px] w-full">
+          <div className="bg-[#FF9933]" />
+          <div className="bg-white" />
+          <div className="bg-[#138808]" />
+        </div>
+        <div className="max-w-md mx-auto grid grid-cols-5 items-center text-center px-2 py-1">
           
           {/* Home */}
           <button
