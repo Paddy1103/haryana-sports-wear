@@ -2,7 +2,8 @@ import {
   getSupabaseAdmin,
   verifyAdminRequest,
   readJsonBody,
-  dbRowToOrder
+  dbRowToOrder,
+  insertOrderWithStockUpdate
 } from './_supabase.js';
 
 export default async function handler(req, res) {
@@ -75,108 +76,11 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'UPI Transaction / UTR Reference Number is required.' });
       }
 
-      const orderItems = Array.isArray(body.items) ? body.items : [];
-      const catalogProductIds = [...new Set(
-        orderItems
-          .map(it => it.id)
-          .filter(id => id && !String(id).startsWith('custom-'))
-      )];
-
-      // Verify available stock before placing order
-      let dbProductsById = {};
-      if (catalogProductIds.length > 0) {
-        const { data: prodRows } = await supabase
-          .from('products')
-          .select('id, name, stock_quantity, sold_count')
-          .in('id', catalogProductIds);
-
-        if (Array.isArray(prodRows)) {
-          for (const row of prodRows) {
-            dbProductsById[row.id] = row;
-          }
-
-          // Aggregate requested quantity per product id
-          const qtyById = {};
-          for (const it of orderItems) {
-            if (!it.id || String(it.id).startsWith('custom-')) continue;
-            qtyById[it.id] = (qtyById[it.id] || 0) + (Number(it.quantity) || 1);
-          }
-
-          for (const [prodId, reqQty] of Object.entries(qtyById)) {
-            const dbProd = dbProductsById[prodId];
-            if (dbProd && dbProd.stock_quantity != null && Number(dbProd.stock_quantity) < reqQty) {
-              return res.status(409).json({
-                error: dbProd.stock_quantity <= 0
-                  ? `"${dbProd.name}" is currently out of stock.`
-                  : `Only ${dbProd.stock_quantity} unit(s) left in stock for "${dbProd.name}".`
-              });
-            }
-          }
-        }
-      }
-
-      const orderRow = {
-        order_number: body.orderNumber,
-        date: body.date || new Date().toISOString(),
-        items: orderItems,
-        subtotal: Number(body.subtotal || 0),
-        coupon_discount: Number(body.couponDiscount || 0),
-        coupon_code: body.couponCode || null,
-        shipping_cost: Number(body.shippingCost || 0),
-        final_total: Number(body.finalTotal || 0),
-        customer: body.customer || {},
-        payment_method: 'upi',
-        payment_status: body.paymentStatus || 'Paid (UPI - Pending Verification)',
-        payment_details: paymentDetails,
-        status: body.status || 'Confirmed & Awaiting Payment Check'
-      };
-
-      let { data, error } = await supabase
-        .from('orders')
-        .insert([orderRow])
-        .select('*')
-        .single();
-
-      if (error && /payment_details/i.test(error.message || '')) {
-        const { payment_details, ...fallbackRow } = orderRow;
-        const retry = await supabase
-          .from('orders')
-          .insert([fallbackRow])
-          .select('*')
-          .single();
-        data = retry.data;
-        error = retry.error;
-      }
-
-      if (error) throw error;
-
-      // Deduct stock_quantity and increment sold_count for each ordered catalog product
-      const qtyById = {};
-      for (const it of orderItems) {
-        if (!it.id || String(it.id).startsWith('custom-')) continue;
-        qtyById[it.id] = (qtyById[it.id] || 0) + (Number(it.quantity) || 1);
-      }
-
-      for (const [prodId, reqQty] of Object.entries(qtyById)) {
-        const dbProd = dbProductsById[prodId];
-        if (!dbProd) continue;
-        const currentStock = dbProd.stock_quantity != null ? Number(dbProd.stock_quantity) : 25;
-        const currentSold = dbProd.sold_count != null ? Number(dbProd.sold_count) : 0;
-        const nextStock = Math.max(0, currentStock - reqQty);
-        const nextSold = currentSold + reqQty;
-
-        await supabase
-          .from('products')
-          .update({
-            stock_quantity: nextStock,
-            sold_count: nextSold,
-            in_stock: nextStock > 0,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', prodId);
-      }
-
-      return res.status(201).json({ configured: true, order: dbRowToOrder(data) });
+      const created = await insertOrderWithStockUpdate(supabase, {
+        ...body,
+        paymentDetails
+      });
+      return res.status(201).json({ configured: true, order: created });
     }
 
     if (req.method === 'PATCH') {
@@ -208,6 +112,6 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
     console.error('[/api/orders] error:', err);
-    return res.status(500).json({ error: err.message || 'Internal server error' });
+    return res.status(err.statusCode || 500).json({ error: err.message || 'Internal server error' });
   }
 }

@@ -201,11 +201,18 @@ export function CartProvider({ children }) {
     }
   });
 
+  const [autoUpiEnabled, setAutoUpiEnabled] = useState(true);
+  const [upiWebhookSecret, setUpiWebhookSecret] = useState('');
+
   const activeCoupons = couponsEnabled ? coupons.filter(c => c.active !== false) : [];
 
-  const refreshSettings = useCallback(async () => {
+  const refreshSettings = useCallback(async (pinOverride = null) => {
     try {
-      const res = await fetch('/api/settings', { cache: 'no-store' });
+      const headers = {};
+      const activePin = pinOverride || user?.adminPin;
+      if (activePin) headers['x-admin-pin'] = activePin;
+
+      const res = await fetch('/api/settings', { headers, cache: 'no-store' });
       const contentType = res.headers.get('content-type') || '';
       if (!res.ok || !contentType.includes('application/json')) return;
       const data = await res.json();
@@ -227,10 +234,38 @@ export function CartProvider({ children }) {
         setCoupons(data.coupons);
         try { localStorage.setItem('hsw_coupons', JSON.stringify(data.coupons)); } catch {}
       }
+      if (data.autoUpiEnabled !== undefined) {
+        setAutoUpiEnabled(Boolean(data.autoUpiEnabled));
+      }
+      if (data.upiWebhookSecret) {
+        setUpiWebhookSecret(data.upiWebhookSecret);
+      }
     } catch {
       // ignore local fallback
     }
-  }, []);
+  }, [user?.adminPin]);
+
+  const updateAutoUpiSettings = async (nextEnabled, nextSecret = null) => {
+    const payload = {};
+    if (nextEnabled !== undefined) payload.autoUpiEnabled = Boolean(nextEnabled);
+    if (nextSecret) payload.upiWebhookSecret = String(nextSecret).trim();
+
+    if (storageMode === 'supabase') {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': user.adminPin || ''
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save Auto UPI settings');
+    }
+
+    if (nextEnabled !== undefined) setAutoUpiEnabled(Boolean(nextEnabled));
+    if (nextSecret) setUpiWebhookSecret(String(nextSecret).trim());
+  };
 
   const updateCouponSettings = async (nextEnabled, nextCoupons = coupons) => {
     const cleanEnabled = Boolean(nextEnabled);
@@ -426,6 +461,7 @@ export function CartProvider({ children }) {
 
     if (isAdminUser && storageMode === 'supabase' && adminPin) {
       refreshOrders(adminPin);
+      refreshSettings(adminPin);
     }
 
     if (authCallback) {
@@ -436,6 +472,7 @@ export function CartProvider({ children }) {
 
   const logout = () => {
     setUser({ phone: '', name: '', role: 'guest', isLoggedIn: false, adminPin: '' });
+    setUpiWebhookSecret('');
     setIsAdminModalOpen(false);
   };
 
@@ -780,13 +817,28 @@ export function CartProvider({ children }) {
   const totalSavings = (cartOriginalTotal - cartSubtotal) + couponDiscount;
 
   // Orders (Prepaid UPI Only)
+  const acceptAutoVerifiedOrder = useCallback((savedOrder) => {
+    if (!savedOrder) return;
+    setOrders(prev => {
+      const exists = prev.some(o => o.orderNumber === savedOrder.orderNumber);
+      return exists
+        ? prev.map(o => (o.orderNumber === savedOrder.orderNumber ? savedOrder : o))
+        : [savedOrder, ...prev];
+    });
+    setLatestOrder(savedOrder);
+    setCart([]);
+    setAppliedCoupon(null);
+    refreshProducts();
+  }, [refreshProducts]);
+
   const placeOrder = async (orderInfo) => {
     const orderNumber = orderInfo.orderNumber || ('HSW-' + Math.floor(100000 + Math.random() * 900000));
+    const effectiveTotal = Number(orderInfo.paidAmountOverride ?? finalTotal);
     const paymentDetails = {
       utrNumber: String(orderInfo.paymentDetails?.utrNumber || '').trim(),
       payerUpiId: String(orderInfo.paymentDetails?.payerUpiId || '').trim(),
       merchantUpiId: orderInfo.paymentDetails?.merchantUpiId || merchantUpiId,
-      paidAmount: finalTotal,
+      paidAmount: effectiveTotal,
       paidAt: new Date().toISOString()
     };
 
@@ -798,7 +850,7 @@ export function CartProvider({ children }) {
       couponDiscount,
       couponCode: appliedCoupon?.code || null,
       shippingCost,
-      finalTotal,
+      finalTotal: effectiveTotal,
       customer: orderInfo.customer,
       paymentMethod: 'upi',
       paymentStatus: 'Paid (UPI - Pending Verification)',
@@ -817,6 +869,11 @@ export function CartProvider({ children }) {
         throw new Error(data.error || 'Could not record order in database.');
       }
       const savedOrder = data.order || orderData;
+      fetch('/api/upi-auto', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'mark-manual-confirmed', orderNumber })
+      }).catch(() => {});
       setOrders(prev => [savedOrder, ...prev]);
       setLatestOrder(savedOrder);
       clearCart();
@@ -1016,6 +1073,10 @@ export function CartProvider({ children }) {
         merchantName,
         phoneEmailClientId,
         updateStoreSettings,
+        refreshSettings,
+        autoUpiEnabled,
+        upiWebhookSecret,
+        updateAutoUpiSettings,
         couponsEnabled,
         coupons,
         activeCoupons,
@@ -1024,6 +1085,7 @@ export function CartProvider({ children }) {
         // Orders
         orders,
         placeOrder,
+        acceptAutoVerifiedOrder,
         fetchMyOrders,
         updateOrderStatus,
         latestOrder,

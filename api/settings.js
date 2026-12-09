@@ -3,6 +3,7 @@ import {
   verifyAdminRequest,
   readJsonBody
 } from './_supabase.js';
+import { getDefaultWebhookSecret } from './upi-auto.js';
 
 const DEFAULT_UPI_ID = process.env.MERCHANT_UPI_ID || '9416939441@upi';
 const DEFAULT_MERCHANT_NAME = 'Haryana Sports Wear';
@@ -48,13 +49,24 @@ export default async function handler(req, res) {
     let phoneEmailClientId = DEFAULT_PHONE_EMAIL_CLIENT_ID;
     let couponsEnabled = true;
     let coupons = DEFAULT_COUPONS;
+    let autoUpiEnabled = true;
+    let upiWebhookSecret = getDefaultWebhookSecret();
+    const isAdminReq = verifyAdminRequest(req);
 
     if (supabase) {
       try {
         const { data } = await supabase
           .from('store_settings')
           .select('key, value')
-          .in('key', ['merchant_upi_id', 'merchant_name', 'phone_email_client_id', 'coupons_enabled', 'coupons_list']);
+          .in('key', [
+            'merchant_upi_id',
+            'merchant_name',
+            'phone_email_client_id',
+            'coupons_enabled',
+            'coupons_list',
+            'auto_upi_enabled',
+            'upi_webhook_secret'
+          ]);
 
         if (Array.isArray(data)) {
           for (const row of data) {
@@ -74,6 +86,12 @@ export default async function handler(req, res) {
                 // keep default coupons if JSON invalid
               }
             }
+            if (row.key === 'auto_upi_enabled' && row.value !== undefined) {
+              autoUpiEnabled = row.value !== 'false';
+            }
+            if (row.key === 'upi_webhook_secret' && row.value) {
+              upiWebhookSecret = row.value;
+            }
           }
         }
       } catch {
@@ -87,7 +105,9 @@ export default async function handler(req, res) {
       merchantName,
       phoneEmailClientId,
       couponsEnabled,
-      coupons
+      coupons,
+      autoUpiEnabled,
+      ...(isAdminReq ? { upiWebhookSecret } : {})
     });
   }
 
@@ -143,6 +163,26 @@ export default async function handler(req, res) {
         });
       }
 
+      if (body.autoUpiEnabled !== undefined) {
+        rows.push({
+          key: 'auto_upi_enabled',
+          value: body.autoUpiEnabled ? 'true' : 'false',
+          updated_at: now
+        });
+      }
+
+      if (body.upiWebhookSecret !== undefined) {
+        const cleanSecret = String(body.upiWebhookSecret || '').trim();
+        if (cleanSecret.length < 10) {
+          return res.status(400).json({ error: 'Webhook secret must be at least 10 characters.' });
+        }
+        rows.push({
+          key: 'upi_webhook_secret',
+          value: cleanSecret,
+          updated_at: now
+        });
+      }
+
       if (rows.length === 0) {
         return res.status(400).json({ error: 'No settings provided to update.' });
       }
@@ -159,7 +199,9 @@ export default async function handler(req, res) {
         merchantName: body.merchantName,
         phoneEmailClientId: body.phoneEmailClientId,
         couponsEnabled: body.couponsEnabled,
-        coupons: sanitizedCoupons
+        coupons: sanitizedCoupons,
+        autoUpiEnabled: body.autoUpiEnabled,
+        upiWebhookSecret: body.upiWebhookSecret
       });
     } catch (err) {
       console.error('[/api/settings] error:', err);

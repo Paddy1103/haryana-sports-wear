@@ -15,7 +15,9 @@ import {
   Copy,
   Check,
   Smartphone,
-  AlertCircle
+  AlertCircle,
+  Loader2,
+  RefreshCw
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
@@ -42,10 +44,13 @@ export default function CheckoutModal() {
     finalTotal, 
     appliedCoupon,
     placeOrder,
+    acceptAutoVerifiedOrder,
     user,
     sendOrderToWhatsApp,
     merchantUpiId,
-    merchantName
+    merchantName,
+    storageMode,
+    autoUpiEnabled
   } = useCart();
 
   const [step, setStep] = useState('shipping'); // 'shipping', 'payment', 'success'
@@ -71,6 +76,10 @@ export default function CheckoutModal() {
   }, [user]);
 
   const [draftOrderNumber, setDraftOrderNumber] = useState(() => 'HSW-' + Math.floor(100000 + Math.random() * 900000));
+  const [payableAmount, setPayableAmount] = useState(null);
+  const [autoSessionActive, setAutoSessionActive] = useState(false);
+  const [isInitializingPayment, setIsInitializingPayment] = useState(false);
+  const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const [utrNumber, setUtrNumber] = useState('');
   const [payerUpiId, setPayerUpiId] = useState('');
   const [qrDataUrl, setQrDataUrl] = useState('');
@@ -81,17 +90,22 @@ export default function CheckoutModal() {
 
   const activeUpiId = merchantUpiId || '9416939441@upi';
   const activeMerchantName = merchantName || 'Haryana Sports Wear';
+  const effectivePayable = payableAmount !== null ? payableAmount : finalTotal;
+  const formattedPayable = effectivePayable.toLocaleString('en-IN', {
+    minimumFractionDigits: effectivePayable % 1 !== 0 ? 2 : 0,
+    maximumFractionDigits: 2
+  });
 
   const upiIntentUrl = useMemo(() => {
     const params = new URLSearchParams({
       pa: activeUpiId,
       pn: activeMerchantName,
-      am: String(finalTotal || 0),
+      am: effectivePayable % 1 !== 0 ? effectivePayable.toFixed(2) : String(effectivePayable || 0),
       cu: 'INR',
       tn: `Order ${draftOrderNumber}`
     });
     return `upi://pay?${params.toString()}`;
-  }, [activeUpiId, activeMerchantName, finalTotal, draftOrderNumber]);
+  }, [activeUpiId, activeMerchantName, effectivePayable, draftOrderNumber]);
 
   useEffect(() => {
     if (!isCheckoutOpen || step !== 'payment') return;
@@ -111,6 +125,59 @@ export default function CheckoutModal() {
       cancelled = true;
     };
   }, [isCheckoutOpen, step, upiIntentUrl]);
+
+  useEffect(() => {
+    if (!isCheckoutOpen || step !== 'payment' || !autoSessionActive || storageMode !== 'supabase') {
+      return;
+    }
+
+    let cancelled = false;
+
+    const checkPaymentStatus = async (showSpinner = false) => {
+      if (cancelled) return;
+      if (showSpinner) setIsCheckingStatus(true);
+      try {
+        const res = await fetch(
+          `/api/upi-auto?orderNumber=${encodeURIComponent(draftOrderNumber)}`,
+          { cache: 'no-store' }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && data.status === 'verified' && data.order) {
+          acceptAutoVerifiedOrder(data.order);
+          setOrderReceipt(data.order);
+          setStep('success');
+          try {
+            confetti({
+              particleCount: 120,
+              spread: 80,
+              origin: { y: 0.6 }
+            });
+          } catch {}
+        }
+      } catch {
+        // ignore transient network errors while polling
+      } finally {
+        if (!cancelled && showSpinner) setIsCheckingStatus(false);
+      }
+    };
+
+    const intervalId = setInterval(() => checkPaymentStatus(false), 3000);
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState !== 'hidden') {
+        checkPaymentStatus(false);
+      }
+    };
+    window.addEventListener('focus', handleFocusOrVisible);
+    document.addEventListener('visibilitychange', handleFocusOrVisible);
+
+    return () => {
+      cancelled = true;
+      clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocusOrVisible);
+      document.removeEventListener('visibilitychange', handleFocusOrVisible);
+    };
+  }, [isCheckoutOpen, step, autoSessionActive, storageMode, draftOrderNumber, acceptAutoVerifiedOrder]);
 
   if (!isCheckoutOpen) return null;
 
@@ -133,10 +200,70 @@ export default function CheckoutModal() {
     }));
   };
 
-  const handleNextToPayment = (e) => {
+  const handleNextToPayment = async (e) => {
     e.preventDefault();
     setPaymentError('');
+    setPayableAmount(null);
+    setAutoSessionActive(false);
+
+    if (storageMode === 'supabase' && autoUpiEnabled) {
+      setIsInitializingPayment(true);
+      try {
+        const res = await fetch('/api/upi-auto', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create-session',
+            orderNumber: draftOrderNumber,
+            baseTotal: finalTotal,
+            items: cart,
+            subtotal: cartSubtotal,
+            couponDiscount,
+            couponCode: appliedCoupon?.code || null,
+            shippingCost,
+            customer: formData,
+            merchantUpiId: activeUpiId
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.autoDetectEnabled && data.expectedAmount) {
+          setPayableAmount(Number(data.expectedAmount));
+          setAutoSessionActive(true);
+        }
+      } catch {
+        // Fall back seamlessly to standard manual UTR flow
+      } finally {
+        setIsInitializingPayment(false);
+      }
+    }
+
     setStep('payment');
+  };
+
+  const handleManualAutoCheck = async () => {
+    setIsCheckingStatus(true);
+    setPaymentError('');
+    try {
+      const res = await fetch(
+        `/api/upi-auto?orderNumber=${encodeURIComponent(draftOrderNumber)}`,
+        { cache: 'no-store' }
+      );
+      const data = await res.json();
+      if (data.status === 'verified' && data.order) {
+        acceptAutoVerifiedOrder(data.order);
+        setOrderReceipt(data.order);
+        setStep('success');
+        try {
+          confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+        } catch {}
+      } else {
+        setPaymentError('Payment not detected in bank email alerts yet. If you already paid, wait 15-30 seconds or enter your 12-digit UTR below.');
+      }
+    } catch {
+      setPaymentError('Could not check payment status right now. You can confirm immediately using your UTR below.');
+    } finally {
+      setIsCheckingStatus(false);
+    }
   };
 
   const handleConfirmOrder = async (e) => {
@@ -153,6 +280,7 @@ export default function CheckoutModal() {
     try {
       const order = await placeOrder({
         orderNumber: draftOrderNumber,
+        paidAmountOverride: effectivePayable,
         customer: formData,
         paymentMethod: 'upi',
         paymentDetails: {
@@ -187,6 +315,8 @@ export default function CheckoutModal() {
   const handleClose = () => {
     setIsCheckoutOpen(false);
     setStep('shipping');
+    setPayableAmount(null);
+    setAutoSessionActive(false);
     setFormData(prev => ({
       ...prev,
       address: '',
@@ -367,9 +497,10 @@ export default function CheckoutModal() {
 
             <button
               type="submit"
-              className="w-full py-4 rounded-xl bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-500 text-slate-950 font-display text-base uppercase font-extrabold tracking-wider shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 hover:opacity-95 transition-all"
+              disabled={isInitializingPayment}
+              className="w-full py-4 rounded-xl bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-500 text-slate-950 font-display text-base uppercase font-extrabold tracking-wider shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 hover:opacity-95 transition-all disabled:opacity-60"
             >
-              <span>Continue to Payment & Verification</span>
+              <span>{isInitializingPayment ? 'Preparing UPI Payment...' : 'Continue to Payment & Verification'}</span>
             </button>
           </form>
         )}
@@ -390,10 +521,35 @@ export default function CheckoutModal() {
                   Prepaid Order #{draftOrderNumber}
                 </span>
                 <span className="text-sm font-black text-emerald-400">
-                  Payable: ₹{finalTotal.toLocaleString('en-IN')}
+                  Payable: ₹{formattedPayable}
                 </span>
               </div>
             </div>
+
+            {autoSessionActive && (
+              <div className="p-3.5 bg-emerald-500/10 border border-emerald-500/40 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <Loader2 className="w-4 h-4 text-emerald-400 animate-spin flex-shrink-0 mt-0.5" />
+                  <div className="text-xs">
+                    <p className="font-bold text-emerald-300">
+                      Auto-Detect Listening for ₹{formattedPayable}
+                    </p>
+                    <p className="text-[11px] text-slate-300 mt-0.5 leading-relaxed">
+                      Pay the exact amount <strong className="text-amber-300">₹{formattedPayable}</strong> (paisa helps auto-verify your order), then switch back to this page — it confirms automatically in seconds!
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={isCheckingStatus}
+                  onClick={handleManualAutoCheck}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1.5 self-start sm:self-center flex-shrink-0 disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isCheckingStatus ? 'animate-spin' : ''}`} />
+                  <span>{isCheckingStatus ? 'Checking...' : 'Check Payment'}</span>
+                </button>
+              </div>
+            )}
 
             {paymentError && (
               <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl flex items-center gap-2 text-xs text-red-400">
@@ -418,7 +574,7 @@ export default function CheckoutModal() {
                   {qrDataUrl ? (
                     <img
                       src={qrDataUrl}
-                      alt={`UPI QR Code for ₹${finalTotal}`}
+                      alt={`UPI QR Code for ₹${formattedPayable}`}
                       className="w-40 h-40 rounded-lg"
                     />
                   ) : (
@@ -428,7 +584,7 @@ export default function CheckoutModal() {
                     </div>
                   )}
                   <p className="text-[10px] font-mono font-bold text-slate-800 mt-1">
-                    Scan & Pay ₹{finalTotal.toLocaleString('en-IN')}
+                    Scan & Pay ₹{formattedPayable}
                   </p>
                 </div>
 
@@ -459,21 +615,23 @@ export default function CheckoutModal() {
                     className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-colors"
                   >
                     <Smartphone className="w-4 h-4" />
-                    <span>Open UPI App (GPay / PhonePe / Paytm) • ₹{finalTotal.toLocaleString('en-IN')}</span>
+                    <span>Open UPI App (GPay / PhonePe / Paytm) • ₹{formattedPayable}</span>
                   </a>
 
                   <p className="text-[11px] text-slate-400 leading-relaxed">
-                    1. Scan the QR or tap <strong>Open UPI App</strong> to pay <strong>₹{finalTotal.toLocaleString('en-IN')}</strong>.<br />
-                    2. Enter the <strong>UTR / Transaction Reference No.</strong> below to confirm your order.
+                    1. Scan the QR or tap <strong>Open UPI App</strong> to pay <strong>₹{formattedPayable}</strong>.<br />
+                    2. {autoSessionActive
+                      ? 'Return to this tab for automatic detection, or enter your UTR below to confirm instantly.'
+                      : 'Enter the UTR / Transaction Reference No. below to confirm your order.'}
                   </p>
                 </div>
               </div>
 
-              {/* Payment Proof Inputs */}
+              {/* Payment Proof Inputs (Instant Manual Backup) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-brand-border/60">
                 <div>
                   <label className="text-xs font-bold text-amber-300 block mb-1">
-                    UPI UTR / Transaction Ref No. *
+                    {autoSessionActive ? 'UPI UTR / Ref No. (Instant Manual Backup)' : 'UPI UTR / Transaction Ref No. *'}
                   </label>
                   <input
                     type="text"
@@ -511,7 +669,7 @@ export default function CheckoutModal() {
               ) : (
                 <>
                   <ShieldCheck className="w-5 h-5" />
-                  <span>Confirm Paid Order (₹{finalTotal.toLocaleString('en-IN')}) & View Invoice</span>
+                  <span>Confirm Paid Order (₹{formattedPayable}) & View Invoice</span>
                 </>
               )}
             </button>

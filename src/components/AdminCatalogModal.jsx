@@ -77,6 +77,10 @@ export default function AdminCatalogModal() {
     merchantName,
     phoneEmailClientId,
     updateStoreSettings,
+    refreshSettings,
+    autoUpiEnabled,
+    upiWebhookSecret,
+    updateAutoUpiSettings,
     couponsEnabled,
     coupons,
     updateCouponSettings
@@ -104,6 +108,11 @@ export default function AdminCatalogModal() {
   const [newCouponValue, setNewCouponValue] = useState('15');
   const [newCouponDesc, setNewCouponDesc] = useState('');
   const [isSavingCoupons, setIsSavingCoupons] = useState(false);
+  const [copiedScript, setCopiedScript] = useState(false);
+  const [copiedSecret, setCopiedSecret] = useState(false);
+  const [isSavingAutoUpi, setIsSavingAutoUpi] = useState(false);
+  const [testCreditAmount, setTestCreditAmount] = useState('');
+  const [testWebhookStatus, setTestWebhookStatus] = useState('');
 
   const imageFileInputRef = useRef(null);
   const videoFileInputRef = useRef(null);
@@ -435,6 +444,7 @@ export default function AdminCatalogModal() {
                 setUpiInput(merchantUpiId || '9416939441@upi');
                 setMerchantNameInput(merchantName || 'Haryana Sports Wear');
                 setPhoneEmailInput(phoneEmailClientId ?? '14394453035108648747');
+                refreshSettings();
                 setActiveTab('settings');
               }}
               className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
@@ -1239,93 +1249,302 @@ export default function AdminCatalogModal() {
           )}
 
           {/* TAB 2B: STORE UPI & MOBILE OTP SETTINGS */}
-          {activeTab === 'settings' && (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setIsSavingSettings(true);
-                setErrorMessage('');
-                try {
-                  await updateStoreSettings(upiInput, merchantNameInput, phoneEmailInput);
-                  showSuccess(`Saved Store UPI ID (${upiInput}) & Phone.Email OTP Client ID!`);
-                } catch (err) {
-                  showError(err.message || 'Could not save store settings.');
-                } finally {
-                  setIsSavingSettings(false);
-                }
-              }}
-              className="max-w-lg mx-auto bg-brand-dark/90 p-6 rounded-2xl border border-brand-border space-y-5"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center">
-                  <Settings className="w-5 h-5" />
+          {activeTab === 'settings' && (() => {
+            const siteOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://your-site.vercel.app';
+            const webhookUrl = `${siteOrigin}/api/upi-auto`;
+            const activeSecret = upiWebhookSecret || 'SAVE_OR_REFRESH_TO_LOAD_SECRET';
+            const appsScriptCode = `const HSW_WEBHOOK_URL = "${webhookUrl}";
+const HSW_WEBHOOK_SECRET = "${activeSecret}";
+
+function checkBankCreditEmails() {
+  const labelName = "HSW-UPI-Synced";
+  const label = GmailApp.getUserLabelByName(labelName) || GmailApp.createLabel(labelName);
+  const query = 'newer_than:1d -label:' + labelName + ' (credited OR received OR deposited OR UPI OR RRN OR UTR)';
+  const threads = GmailApp.search(query, 0, 20);
+  const cutoff = Date.now() - 25 * 60 * 1000;
+
+  for (const thread of threads) {
+    for (const msg of thread.getMessages()) {
+      if (msg.getDate().getTime() < cutoff) continue;
+      const payload = {
+        action: "webhook",
+        secret: HSW_WEBHOOK_SECRET,
+        messageId: msg.getId(),
+        from: msg.getFrom(),
+        subject: msg.getSubject(),
+        body: msg.getPlainBody().slice(0, 2500)
+      };
+      try {
+        const res = UrlFetchApp.fetch(HSW_WEBHOOK_URL, {
+          method: "post",
+          contentType: "application/json",
+          payload: JSON.stringify(payload),
+          muteHttpExceptions: true
+        });
+        if (res.getResponseCode() >= 200 && res.getResponseCode() < 300) {
+          thread.addLabel(label);
+        }
+      } catch (err) {
+        Logger.log(err);
+      }
+    }
+  }
+}`;
+
+            return (
+              <div className="max-w-3xl mx-auto space-y-6">
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setIsSavingSettings(true);
+                    setErrorMessage('');
+                    try {
+                      await updateStoreSettings(upiInput, merchantNameInput, phoneEmailInput);
+                      showSuccess(`Saved Store UPI ID (${upiInput}) & Phone.Email OTP Client ID!`);
+                    } catch (err) {
+                      showError(err.message || 'Could not save store settings.');
+                    } finally {
+                      setIsSavingSettings(false);
+                    }
+                  }}
+                  className="bg-brand-dark/90 p-6 rounded-2xl border border-brand-border space-y-5"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center">
+                      <Settings className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-display font-bold text-base text-white uppercase">
+                        UPI Payment & Mobile OTP Settings
+                      </h3>
+                      <p className="text-xs text-slate-400">
+                        Configure your 0%-fee Store UPI ID and Phone.Email SMS OTP Client ID anytime.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      Your Official Store UPI ID *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={upiInput}
+                      onChange={(e) => setUpiInput(e.target.value)}
+                      placeholder="e.g. 9416939441@ybl or yourname@okicici"
+                      className="w-full px-3.5 py-2.5 bg-brand-surface border border-amber-500/50 rounded-xl text-sm font-mono text-amber-300 focus:outline-none focus:border-amber-400"
+                    />
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Check your GPay / PhonePe / Paytm / Bank app for your exact UPI ID so QR scans credit directly to you.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      Display Business Name on UPI Apps
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={merchantNameInput}
+                      onChange={(e) => setMerchantNameInput(e.target.value)}
+                      className="w-full px-3.5 py-2.5 bg-brand-surface border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+
+                  <div className="pt-3 border-t border-brand-border/60">
+                    <label className="block text-xs font-bold text-emerald-300 uppercase mb-1">
+                      Phone.Email SMS OTP Client ID
+                    </label>
+                    <input
+                      type="text"
+                      value={phoneEmailInput}
+                      onChange={(e) => setPhoneEmailInput(e.target.value.trim())}
+                      placeholder="e.g. 14394453035108648747"
+                      className="w-full px-3.5 py-2.5 bg-brand-surface border border-emerald-500/40 rounded-xl text-sm font-mono text-emerald-300 focus:outline-none focus:border-emerald-400"
+                    />
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Get/manage your Client ID at <span className="text-slate-200 font-mono">admin.phone.email</span>. Leave empty to use built-in free instant OTP fallback.
+                    </p>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSavingSettings}
+                    className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-yellow-400 hover:to-amber-300 text-slate-950 font-display font-extrabold uppercase tracking-wider text-xs flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
+                  >
+                    <Check className="w-4 h-4" />
+                    <span>{isSavingSettings ? 'Saving Settings...' : 'Save UPI & OTP Settings'}</span>
+                  </button>
+                </form>
+
+                {/* 100% Free Bank Email Auto-Detect Setup */}
+                <div className="bg-brand-dark/90 p-6 rounded-2xl border border-emerald-500/35 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <QrCode className="w-5 h-5 text-emerald-400" />
+                        <h3 className="font-display font-bold text-base text-white uppercase">
+                          Free UPI Auto-Detect (Bank Credit Email → Website)
+                        </h3>
+                      </div>
+                      <p className="text-xs text-slate-300 leading-relaxed">
+                        ₹0 fees, works on iPhone &amp; Android. Adds a unique paisa (e.g. ₹1,399.27) per checkout and auto-confirms orders the moment your Gmail receives the bank credit email.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isSavingAutoUpi}
+                      onClick={async () => {
+                        setIsSavingAutoUpi(true);
+                        setErrorMessage('');
+                        try {
+                          const next = !autoUpiEnabled;
+                          await updateAutoUpiSettings(next);
+                          showSuccess(next ? 'Auto-Detect UPI enabled!' : 'Auto-Detect UPI turned off (exact rupee amounts only).');
+                        } catch (err) {
+                          showError(err.message || 'Could not update Auto-Detect setting.');
+                        } finally {
+                          setIsSavingAutoUpi(false);
+                        }
+                      }}
+                      className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2 flex-shrink-0 shadow transition-colors disabled:opacity-50 ${
+                        autoUpiEnabled
+                          ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                          : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-brand-border'
+                      }`}
+                    >
+                      {autoUpiEnabled ? <ToggleRight className="w-5 h-5" /> : <ToggleLeft className="w-5 h-5" />}
+                      <span>{autoUpiEnabled ? 'Auto-Detect ON' : 'Auto-Detect OFF'}</span>
+                    </button>
+                  </div>
+
+                  {/* Webhook URL & Secret */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="p-3 bg-brand-surface rounded-xl border border-brand-border">
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                        Website Webhook URL
+                      </span>
+                      <code className="font-mono text-amber-300 break-all text-[11px]">
+                        {webhookUrl}
+                      </code>
+                    </div>
+
+                    <div className="p-3 bg-brand-surface rounded-xl border border-brand-border">
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block mb-1">
+                        Secret Key
+                      </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <code className="font-mono text-emerald-300 truncate text-[11px]">
+                          {activeSecret}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (navigator.clipboard) navigator.clipboard.writeText(activeSecret).catch(() => {});
+                            setCopiedSecret(true);
+                            setTimeout(() => setCopiedSecret(false), 1500);
+                          }}
+                          className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-white flex items-center gap-1 flex-shrink-0"
+                        >
+                          {copiedSecret ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                          <span>{copiedSecret ? 'Copied' : 'Copy'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 4-Step Gmail Apps Script Guide */}
+                  <div className="p-4 bg-slate-950/70 rounded-xl border border-brand-border space-y-3 text-xs text-slate-300">
+                    <p className="font-bold text-amber-300 uppercase text-[11px]">
+                      One-Time 3-Minute Setup (Gmail → Auto-Verify Website):
+                    </p>
+                    <ol className="list-decimal list-inside space-y-1.5 text-[11px] leading-relaxed">
+                      <li>Open <span className="font-mono text-white">script.google.com</span> in Safari/Chrome signed into the Gmail where your bank sends credit alerts, and click <strong>New Project</strong>.</li>
+                      <li>Replace everything in <span className="font-mono text-white">Code.gs</span> with the script below and click <strong>Save</strong>.</li>
+                      <li>Click <strong>Run</strong> → <span className="font-mono text-white">checkBankCreditEmails</span> once to approve Gmail access.</li>
+                      <li>Open <strong>Triggers</strong> (clock icon on the left) → <strong>Add Trigger</strong> → Function: <span className="font-mono text-white">checkBankCreditEmails</span> → <strong>Time-driven → Minutes timer → Every minute</strong>.</li>
+                    </ol>
+
+                    <div className="pt-1">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-[10px] font-bold uppercase text-slate-400">
+                          Ready-to-Paste Google Apps Script (Pre-filled for this site)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (navigator.clipboard) navigator.clipboard.writeText(appsScriptCode).catch(() => {});
+                            setCopiedScript(true);
+                            setTimeout(() => setCopiedScript(false), 2000);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] flex items-center gap-1"
+                        >
+                          {copiedScript ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                          <span>{copiedScript ? 'Script Copied!' : 'Copy Google Apps Script'}</span>
+                        </button>
+                      </div>
+                      <pre className="p-3 bg-black/70 border border-brand-border rounded-xl text-[10px] font-mono text-emerald-300 overflow-x-auto max-h-44">
+                        {appsScriptCode}
+                      </pre>
+                    </div>
+                  </div>
+
+                  {/* Quick Live Test */}
+                  <div className="pt-2 border-t border-brand-border/60 space-y-2">
+                    <label className="block text-[11px] font-bold text-slate-300 uppercase">
+                      Test Auto-Verify Webhook (Simulate Bank Credit Email)
+                    </label>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        value={testCreditAmount}
+                        onChange={(e) => setTestCreditAmount(e.target.value)}
+                        placeholder="Exact checkout amount e.g. 1399.27"
+                        className="flex-1 px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs font-mono text-white focus:outline-none focus:border-emerald-400"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setTestWebhookStatus('Testing...');
+                          try {
+                            const res = await fetch('/api/upi-auto', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                action: 'webhook',
+                                secret: activeSecret,
+                                subject: 'Bank Account Credited',
+                                body: `INR ${testCreditAmount.trim()} credited to your account via UPI Ref 999888777666`
+                              })
+                            });
+                            const data = await res.json();
+                            if (!res.ok) throw new Error(data.error || 'Webhook failed');
+                            setTestWebhookStatus(
+                              data.matched
+                                ? `Matched Order #${data.orderNumber} (₹${data.amount}) and marked Paid!`
+                                : `Webhook reachable! Parsed ₹${data.parsedAmount || '0'}, no matching active pending checkout right now.`
+                            );
+                            if (data.matched) refreshOrders();
+                          } catch (err) {
+                            setTestWebhookStatus(`Error: ${err.message}`);
+                          }
+                        }}
+                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex-shrink-0"
+                      >
+                        Simulate Credit
+                      </button>
+                    </div>
+                    {testWebhookStatus && (
+                      <p className="text-[11px] text-emerald-300 font-medium">{testWebhookStatus}</p>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-display font-bold text-base text-white uppercase">
-                    UPI Payment & Mobile OTP Settings
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Configure your 0%-fee Store UPI ID and Phone.Email SMS OTP Client ID anytime.
-                  </p>
-                </div>
               </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
-                  Your Official Store UPI ID *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={upiInput}
-                  onChange={(e) => setUpiInput(e.target.value)}
-                  placeholder="e.g. 9416939441@ybl or yourname@okicici"
-                  className="w-full px-3.5 py-2.5 bg-brand-surface border border-amber-500/50 rounded-xl text-sm font-mono text-amber-300 focus:outline-none focus:border-amber-400"
-                />
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Check your GPay / PhonePe / Paytm / Bank app for your exact UPI ID so QR scans credit directly to you.
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
-                  Display Business Name on UPI Apps
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={merchantNameInput}
-                  onChange={(e) => setMerchantNameInput(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-brand-surface border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-amber-400"
-                />
-              </div>
-
-              <div className="pt-3 border-t border-brand-border/60">
-                <label className="block text-xs font-bold text-emerald-300 uppercase mb-1">
-                  Phone.Email SMS OTP Client ID
-                </label>
-                <input
-                  type="text"
-                  value={phoneEmailInput}
-                  onChange={(e) => setPhoneEmailInput(e.target.value.trim())}
-                  placeholder="e.g. 14394453035108648747"
-                  className="w-full px-3.5 py-2.5 bg-brand-surface border border-emerald-500/40 rounded-xl text-sm font-mono text-emerald-300 focus:outline-none focus:border-emerald-400"
-                />
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Get/manage your Client ID at <span className="text-slate-200 font-mono">admin.phone.email</span>. Leave empty to use built-in free instant OTP fallback.
-                </p>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isSavingSettings}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-yellow-400 hover:to-amber-300 text-slate-950 font-display font-extrabold uppercase tracking-wider text-xs flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
-              >
-                <Check className="w-4 h-4" />
-                <span>{isSavingSettings ? 'Saving Settings...' : 'Save UPI & OTP Settings'}</span>
-              </button>
-            </form>
-          )}
+            );
+          })()}
 
           {/* TAB 3: ADD / EDIT PRODUCT FORM */}
           {activeTab === 'form' && (
