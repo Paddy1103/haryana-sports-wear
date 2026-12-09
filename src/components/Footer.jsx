@@ -142,9 +142,13 @@ export default function Footer({ onNavigate }) {
             <button
               type="button"
               onClick={() => (isAdmin ? setIsAdminModalOpen(true) : openAuthModal('admin'))}
-              className="text-slate-400 hover:text-amber-300 font-semibold transition-colors"
+              className={
+                isAdmin
+                  ? 'text-red-400 hover:text-red-300 font-bold transition-colors'
+                  : 'text-slate-400 hover:text-amber-300 font-semibold transition-colors'
+              }
             >
-              {isAdmin ? 'Admin Portal' : 'Store Admin'}
+              {isAdmin ? 'Logged in as Admin' : 'Store Admin'}
             </button>
           </div>
         </div>

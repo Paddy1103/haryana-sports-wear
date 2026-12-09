@@ -358,9 +358,10 @@ export default function CheckoutModal() {
           </div>
 
           <button
+            type="button"
             onClick={handleClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-            aria-label="Close"
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 transition-colors flex-shrink-0"
+            aria-label="Close Checkout"
           >
             <X className="w-5 h-5" />
           </button>

@@ -183,6 +183,36 @@ export function dbRowToOrder(row) {
   };
 }
 
+export async function getPausedProductIds(supabase) {
+  try {
+    const { data } = await supabase
+      .from('store_settings')
+      .select('value')
+      .eq('key', 'paused_product_ids')
+      .maybeSingle();
+    if (data?.value) {
+      const parsed = JSON.parse(data.value);
+      if (Array.isArray(parsed)) return new Set(parsed.map(String));
+    }
+  } catch {
+    // ignore if table or row missing
+  }
+  return new Set();
+}
+
+export async function savePausedProductIds(supabase, pausedSet) {
+  const arr = Array.from(pausedSet).map(String).filter(Boolean);
+  const { error } = await supabase
+    .from('store_settings')
+    .upsert([{
+      key: 'paused_product_ids',
+      value: JSON.stringify(arr),
+      updated_at: new Date().toISOString()
+    }], { onConflict: 'key' });
+  if (error) throw error;
+  return new Set(arr);
+}
+
 export async function insertOrderWithStockUpdate(supabase, body) {
   const orderItems = Array.isArray(body.items) ? body.items : [];
   const catalogProductIds = [...new Set(
@@ -190,6 +220,8 @@ export async function insertOrderWithStockUpdate(supabase, body) {
       .map(it => it.id)
       .filter(id => id && !String(id).startsWith('custom-'))
   )];
+
+  const pausedSet = catalogProductIds.length > 0 ? await getPausedProductIds(supabase) : new Set();
 
   const dbProductsById = {};
   if (catalogProductIds.length > 0) {
@@ -211,6 +243,11 @@ export async function insertOrderWithStockUpdate(supabase, body) {
 
       for (const [prodId, reqQty] of Object.entries(qtyById)) {
         const dbProd = dbProductsById[prodId];
+        if (pausedSet.has(String(prodId))) {
+          const err = new Error(`"${dbProd?.name || prodId}" is currently paused and unavailable.`);
+          err.statusCode = 409;
+          throw err;
+        }
         if (dbProd && dbProd.stock_quantity != null && Number(dbProd.stock_quantity) < reqQty) {
           const err = new Error(
             dbProd.stock_quantity <= 0

@@ -81,9 +81,10 @@ export default function OrderTrackingModal() {
           </div>
 
           <button
+            type="button"
             onClick={() => setIsOrderTrackingOpen(false)}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-            aria-label="Close"
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 transition-colors flex-shrink-0"
+            aria-label="Close Order Tracker"
           >
             <X className="w-5 h-5" />
           </button>

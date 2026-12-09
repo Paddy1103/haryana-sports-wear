@@ -35,8 +35,8 @@ const CATEGORY_ICONS = {
 };
 
 export default function ProductCatalog({ initialCategory = 'all' }) {
-  const { products, catalogSearch, setCatalogSearch } = useCart();
-  const catalogProducts = products || PRODUCTS;
+  const { liveProducts, products, catalogSearch, setCatalogSearch } = useCart();
+  const catalogProducts = liveProducts || (products || PRODUCTS).filter(p => !p.isPaused);
 
   const catalogMaxLimit = useMemo(() => {
     const highest = catalogProducts.reduce((max, p) => Math.max(max, Number(p.price) || 0), 4000);

@@ -85,7 +85,7 @@ export default function CartDrawer() {
 
             <button
               onClick={() => setIsCartOpen(false)}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 transition-colors flex-shrink-0"
               aria-label="Close cart"
             >
               <X className="w-5 h-5" />

@@ -31,6 +31,7 @@ export default function Navbar({ onNavigate, activeSection }) {
     wishlist, 
     setQuickViewProduct, 
     setIsOrderTrackingOpen,
+    liveProducts,
     products, 
     user, 
     logout, 
@@ -42,16 +43,21 @@ export default function Navbar({ onNavigate, activeSection }) {
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchRef = useRef(null);
+  const userMenuRef = useRef(null);
   const mobileSearchInputRef = useRef(null);
 
-  // Close search dropdown when clicking outside
+  // Close dropdowns when clicking outside
   useEffect(() => {
     function handleClickOutside(e) {
       if (searchRef.current && !searchRef.current.contains(e.target)) {
         setIsSearchOpen(false);
+      }
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setIsUserMenuOpen(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -65,7 +71,7 @@ export default function Navbar({ onNavigate, activeSection }) {
     }
   }, [isMobileSearchOpen]);
 
-  const catalogProducts = products || [];
+  const catalogProducts = liveProducts || (products || []).filter(p => !p.isPaused);
   const searchResults = searchQuery.trim() === '' ? [] : catalogProducts.filter(p => 
     p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     (p.category && p.category.toLowerCase().includes(searchQuery.toLowerCase())) ||
@@ -243,63 +249,58 @@ export default function Navbar({ onNavigate, activeSection }) {
                 <span className="hidden xl:inline">WhatsApp</span>
               </a>
 
-              {/* Admin Portal Shortcut */}
-              {isAdmin && (
-                <button
-                  onClick={() => setIsAdminModalOpen(true)}
-                  className="hidden sm:flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-black text-amber-300 hover:text-white bg-amber-500/20 hover:bg-amber-500/30 rounded-xl border border-amber-500/50 transition-all shadow-sm"
-                  title="Open Admin Catalogue & Orders"
-                >
-                  <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Admin</span>
-                </button>
-              )}
-
-              {/* User Login / Profile (Visible Clearly on Mobile, Tablet & Desktop) */}
-              <div>
-                {user?.isLoggedIn ? (
-                  <div className="relative group">
+              {/* User Login / Single Red Admin Button */}
+              <div ref={userMenuRef}>
+                {isAdmin ? (
+                  <button
+                    onClick={() => setIsAdminModalOpen(true)}
+                    className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-extrabold text-white bg-red-600 hover:bg-red-500 rounded-xl border border-red-400/70 transition-all shadow-lg shadow-red-600/30"
+                    title="You are logged in as Admin — Tap to open Admin Portal"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white flex-shrink-0" />
+                    <span className="sm:hidden">Admin</span>
+                    <span className="hidden sm:inline">Logged in as Admin</span>
+                  </button>
+                ) : user?.isLoggedIn ? (
+                  <div className="relative">
                     <button
-                      onClick={() => {
-                        if (isAdmin) setIsAdminModalOpen(true);
-                      }}
+                      onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                       className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 text-xs font-bold text-white bg-slate-800 hover:bg-slate-700 rounded-xl border border-brand-border transition-all"
                     >
                       <User className="w-3.5 h-3.5 text-amber-400" />
                       <span className="hidden xl:inline max-w-[80px] truncate">{user.name}</span>
-                      <span className={`text-[9px] font-extrabold px-1.5 py-0.2 rounded uppercase ${isAdmin ? 'bg-amber-500 text-slate-950' : 'bg-slate-700 text-slate-300'}`}>
-                        {isAdmin ? 'Admin' : 'User'}
+                      <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded uppercase bg-slate-700 text-slate-300">
+                        User
                       </span>
                     </button>
-                    <div className="absolute right-0 top-full mt-1 w-44 bg-[#0f172a] border border-brand-border rounded-xl shadow-2xl overflow-hidden hidden group-hover:block z-50">
-                      <div className="p-2.5 border-b border-brand-border/60 text-xs">
-                        <p className="font-bold text-white truncate">{user.name}</p>
-                        <p className="text-[11px] text-amber-400 font-mono">+91 {user.phone}</p>
-                      </div>
-                      {isAdmin && (
+                    {isUserMenuOpen && (
+                      <div className="absolute right-0 top-full mt-1 w-44 bg-[#0f172a] border border-brand-border rounded-xl shadow-2xl overflow-hidden z-50 animate-fadeIn">
+                        <div className="p-2.5 border-b border-brand-border/60 text-xs">
+                          <p className="font-bold text-white truncate">{user.name}</p>
+                          <p className="text-[11px] text-amber-400 font-mono">+91 {user.phone}</p>
+                        </div>
                         <button
-                          onClick={() => setIsAdminModalOpen(true)}
-                          className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2"
+                          onClick={() => {
+                            setIsUserMenuOpen(false);
+                            setIsOrderTrackingOpen(true);
+                          }}
+                          className="w-full text-left px-3 py-2.5 text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2"
                         >
-                          <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
-                          <span>Manage Catalogue</span>
+                          <Truck className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>My Orders / Track</span>
                         </button>
-                      )}
-                      <button
-                        onClick={() => setIsOrderTrackingOpen(true)}
-                        className="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2"
-                      >
-                        <Truck className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>My Orders / Track</span>
-                      </button>
-                      <button
-                        onClick={logout}
-                        className="w-full text-left px-3 py-2 text-xs text-red-400 hover:bg-slate-800 flex items-center gap-2"
-                      >
-                        <LogOut className="w-3.5 h-3.5" />
-                        <span>Logout</span>
-                      </button>
-                    </div>
+                        <button
+                          onClick={() => {
+                            setIsUserMenuOpen(false);
+                            logout();
+                          }}
+                          className="w-full text-left px-3 py-2.5 text-xs text-red-400 hover:bg-slate-800 flex items-center gap-2"
+                        >
+                          <LogOut className="w-3.5 h-3.5" />
+                          <span>Logout</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <button
@@ -561,13 +562,13 @@ export default function Navbar({ onNavigate, activeSection }) {
             {/* User Login & Admin Actions */}
             <div className="grid grid-cols-1 gap-2 pt-1">
               {user?.isLoggedIn ? (
-                <div className="p-3 bg-brand-dark rounded-xl border border-brand-border space-y-2">
-                  <div className="flex items-center justify-between text-xs">
+                <div className={`p-3 rounded-xl border space-y-2 ${isAdmin ? 'bg-red-950/40 border-red-500/50' : 'bg-brand-dark border-brand-border'}`}>
+                  <div className="flex items-center justify-between text-xs gap-2">
                     <div>
-                      <p className="font-bold text-white">{user.name}</p>
+                      <p className="font-bold text-white">{isAdmin ? 'You are logged in as Admin' : user.name}</p>
                       <p className="text-[11px] text-amber-400 font-mono">+91 {user.phone}</p>
                     </div>
-                    <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded uppercase ${isAdmin ? 'bg-amber-500 text-slate-950' : 'bg-slate-700 text-slate-300'}`}>
+                    <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded uppercase flex-shrink-0 ${isAdmin ? 'bg-red-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
                       {isAdmin ? 'Admin' : 'Customer'}
                     </span>
                   </div>
@@ -582,9 +583,9 @@ export default function Navbar({ onNavigate, activeSection }) {
                     {isAdmin && (
                       <button
                         onClick={() => { setIsAdminModalOpen(true); setIsMobileMenuOpen(false); }}
-                        className="flex-1 py-2 bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded-lg font-bold text-xs flex items-center justify-center gap-1"
+                        className="flex-1 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg font-bold text-xs flex items-center justify-center gap-1"
                       >
-                        <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+                        <ShieldCheck className="w-3.5 h-3.5 text-white" />
                         <span>Admin Portal</span>
                       </button>
                     )}

@@ -4,7 +4,9 @@ import {
   verifyAdminRequest,
   readJsonBody,
   dbRowToProduct,
-  productToDbRow
+  productToDbRow,
+  getPausedProductIds,
+  savePausedProductIds
 } from './_supabase.js';
 
 export default async function handler(req, res) {
@@ -27,15 +29,21 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === 'GET') {
-      const { data, error } = await supabase
-        .from('products')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const [{ data, error }, pausedSet] = await Promise.all([
+        supabase.from('products').select('*').order('created_at', { ascending: false }),
+        getPausedProductIds(supabase)
+      ]);
 
       if (error) throw error;
+      const isAdminReq = verifyAdminRequest(req);
+      const mapped = (data || []).map(row => ({
+        ...dbRowToProduct(row),
+        isPaused: pausedSet.has(String(row.id))
+      }));
+
       return res.status(200).json({
         configured: true,
-        products: (data || []).map(dbRowToProduct)
+        products: isAdminReq ? mapped : mapped.filter(p => !p.isPaused)
       });
     }
 
@@ -103,22 +111,48 @@ export default async function handler(req, res) {
     if (req.method === 'PATCH') {
       const id = body.id || req.query?.id;
       if (!id) {
-        return res.status(400).json({ error: 'Product id is required for stock update.' });
+        return res.status(400).json({ error: 'Product id is required for update.' });
       }
-      const stockQuantity = Math.max(0, Number(body.stockQuantity ?? 0) || 0);
-      const { data, error } = await supabase
-        .from('products')
-        .update({
-          stock_quantity: stockQuantity,
-          in_stock: stockQuantity > 0,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', id)
-        .select('*')
-        .single();
 
-      if (error) throw error;
-      return res.status(200).json({ configured: true, product: dbRowToProduct(data) });
+      const pausedSet = await getPausedProductIds(supabase);
+      if (body.isPaused !== undefined) {
+        if (body.isPaused) pausedSet.add(String(id));
+        else pausedSet.delete(String(id));
+        await savePausedProductIds(supabase, pausedSet);
+      }
+
+      let productRow;
+      if (body.stockQuantity !== undefined) {
+        const stockQuantity = Math.max(0, Number(body.stockQuantity ?? 0) || 0);
+        const { data, error } = await supabase
+          .from('products')
+          .update({
+            stock_quantity: stockQuantity,
+            in_stock: stockQuantity > 0,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', id)
+          .select('*')
+          .single();
+        if (error) throw error;
+        productRow = data;
+      } else {
+        const { data, error } = await supabase
+          .from('products')
+          .select('*')
+          .eq('id', id)
+          .single();
+        if (error) throw error;
+        productRow = data;
+      }
+
+      return res.status(200).json({
+        configured: true,
+        product: {
+          ...dbRowToProduct(productRow),
+          isPaused: pausedSet.has(String(id))
+        }
+      });
     }
 
     if (req.method === 'DELETE') {
@@ -133,6 +167,13 @@ export default async function handler(req, res) {
         .eq('id', id);
 
       if (error) throw error;
+
+      const pausedSet = await getPausedProductIds(supabase);
+      if (pausedSet.has(String(id))) {
+        pausedSet.delete(String(id));
+        await savePausedProductIds(supabase, pausedSet).catch(() => {});
+      }
+
       return res.status(200).json({ configured: true, deletedId: id });
     }
 

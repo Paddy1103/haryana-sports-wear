@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { INITIAL_PRODUCTS } from '../data/products';
 
 const CartContext = createContext();
@@ -157,8 +157,20 @@ export function CartProvider({ children }) {
     if (hasOpenModal) {
       const prevOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
+      const handleEsc = (e) => {
+        if (e.key !== 'Escape') return;
+        if (isAuthModalOpen) setIsAuthModalOpen(false);
+        else if (isAdminModalOpen) setIsAdminModalOpen(false);
+        else if (isCheckoutOpen) setIsCheckoutOpen(false);
+        else if (isCartOpen) setIsCartOpen(false);
+        else if (isOrderTrackingOpen) setIsOrderTrackingOpen(false);
+        else if (isWishlistOpen) setIsWishlistOpen(false);
+        else if (quickViewProduct) setQuickViewProduct(null);
+      };
+      window.addEventListener('keydown', handleEsc);
       return () => {
         document.body.style.overflow = prevOverflow;
+        window.removeEventListener('keydown', handleEsc);
       };
     }
   }, [
@@ -412,10 +424,14 @@ export function CartProvider({ children }) {
   };
 
   // Load live catalog from Vercel /api/products (Supabase)
-  const refreshProducts = useCallback(async () => {
+  const refreshProducts = useCallback(async (pinOverride = null) => {
     setIsCatalogLoading(true);
     try {
-      const res = await fetch('/api/products', { cache: 'no-store' });
+      const headers = {};
+      const activePin = pinOverride || (user?.role === 'admin' ? user?.adminPin : '');
+      if (activePin) headers['x-admin-pin'] = activePin;
+
+      const res = await fetch('/api/products', { headers, cache: 'no-store' });
       const contentType = res.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
         setStorageMode('local');
@@ -444,7 +460,9 @@ export function CartProvider({ children }) {
     } finally {
       setIsCatalogLoading(false);
     }
-  }, []);
+  }, [user?.role, user?.adminPin]);
+
+  const liveProducts = useMemo(() => (products || []).filter(p => !p.isPaused), [products]);
 
   const refreshOrders = useCallback(async (pinOverride = null) => {
     const activePin = pinOverride || user?.adminPin;
@@ -502,6 +520,18 @@ export function CartProvider({ children }) {
     }
   }, [cart]);
 
+  // Remove any cart item that has been paused or removed from live catalogue
+  useEffect(() => {
+    if (isCatalogLoading) return;
+    const liveIds = new Set(liveProducts.map(p => p.id));
+    setCart(prev => {
+      const next = prev.filter(
+        item => String(item.id || '').startsWith('custom-') || liveIds.has(item.id)
+      );
+      return next.length === prev.length ? prev : next;
+    });
+  }, [isCatalogLoading, liveProducts]);
+
   useEffect(() => {
     try {
       localStorage.setItem('hsw_wishlist', JSON.stringify(wishlist));
@@ -547,6 +577,7 @@ export function CartProvider({ children }) {
     }
 
     if (isAdminUser && storageMode === 'supabase' && adminPin) {
+      refreshProducts(adminPin);
       refreshOrders(adminPin);
       refreshSettings(adminPin);
       refreshVerifiedUsers(adminPin);
@@ -562,6 +593,7 @@ export function CartProvider({ children }) {
     setUser({ phone: '', name: '', role: 'guest', isLoggedIn: false, adminPin: '' });
     setUpiWebhookSecret('');
     setIsAdminModalOpen(false);
+    refreshProducts('');
   };
 
   // Helper: Execute action only if authenticated; otherwise prompt login first
@@ -740,6 +772,35 @@ export function CartProvider({ children }) {
     );
   };
 
+  const toggleProductPause = async (id, nextPaused) => {
+    const cleanPaused = Boolean(nextPaused);
+
+    if (storageMode === 'supabase') {
+      const res = await fetch('/api/products', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': user.adminPin || ''
+        },
+        body: JSON.stringify({ id, isPaused: cleanPaused })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to update product visibility');
+      }
+      setProducts(prev => prev.map(item => (item.id === id ? data.product : item)));
+    } else {
+      setProducts(prev =>
+        prev.map(item => (item.id === id ? { ...item, isPaused: cleanPaused } : item))
+      );
+    }
+
+    if (cleanPaused) {
+      setCart(prev => prev.filter(item => item.id !== id));
+      setQuickViewProduct(prev => (prev?.id === id ? null : prev));
+    }
+  };
+
   const resetToDefaultCatalog = async () => {
     if (storageMode === 'supabase') {
       const res = await fetch('/api/products?action=reset', {
@@ -766,7 +827,7 @@ export function CartProvider({ children }) {
     const isCustom = Boolean(customDetails) || String(product.id || '').startsWith('custom-');
     const availableStock = isCustom ? 999 : Number(product.stockQuantity ?? (product.inStock === false ? 0 : 25));
 
-    if (!isCustom && (product.inStock === false || availableStock <= 0)) {
+    if (!isCustom && (product.isPaused || product.inStock === false || availableStock <= 0)) {
       return;
     }
 
@@ -1095,6 +1156,7 @@ export function CartProvider({ children }) {
       value={{
         // Products & Dynamic Catalog
         products,
+        liveProducts,
         storageMode,
         backendError,
         isCatalogLoading,
@@ -1104,6 +1166,7 @@ export function CartProvider({ children }) {
         addProduct,
         updateProduct,
         updateProductStock,
+        toggleProductPause,
         deleteProduct,
         resetToDefaultCatalog,
 

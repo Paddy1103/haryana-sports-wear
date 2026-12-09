@@ -320,7 +320,7 @@ export default function PhoneAuthModal() {
           <button
             type="button"
             onClick={handleClose}
-            className="p-1.5 rounded-full hover:bg-black/10 transition-colors"
+            className="w-9 h-9 flex items-center justify-center rounded-full bg-black/15 hover:bg-black/25 text-slate-950 transition-colors flex-shrink-0"
             aria-label="Close Login Modal"
           >
             <X className="w-5 h-5" />

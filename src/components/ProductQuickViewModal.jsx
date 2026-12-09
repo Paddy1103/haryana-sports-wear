@@ -48,7 +48,7 @@ export default function ProductQuickViewModal() {
     }
   }, [quickViewProduct]);
 
-  if (!quickViewProduct) return null;
+  if (!quickViewProduct || quickViewProduct.isPaused) return null;
 
   const isFavorite = isWishlisted(quickViewProduct.id);
   const stockQty = Number(quickViewProduct.stockQuantity ?? (quickViewProduct.inStock === false ? 0 : 25));
@@ -100,7 +100,7 @@ export default function ProductQuickViewModal() {
           </div>
           <button
             onClick={() => setQuickViewProduct(null)}
-            className="p-2 rounded-full bg-slate-800 text-slate-300 hover:text-white transition-colors flex-shrink-0"
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 transition-colors flex-shrink-0"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />

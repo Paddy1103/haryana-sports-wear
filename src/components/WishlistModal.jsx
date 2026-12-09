@@ -3,11 +3,12 @@ import { X, Heart, ShoppingBag, Trash2, ArrowRight } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 
 export default function WishlistModal({ isOpen, onClose }) {
-  const { wishlist, toggleWishlist, addToCart, setQuickViewProduct, products } = useCart();
+  const { wishlist, toggleWishlist, addToCart, setQuickViewProduct, liveProducts, products } = useCart();
 
   if (!isOpen) return null;
 
-  const wishlistedProducts = (products || []).filter(p => wishlist.includes(p.id));
+  const catalog = liveProducts || (products || []).filter(p => !p.isPaused);
+  const wishlistedProducts = catalog.filter(p => wishlist.includes(p.id));
 
   return (
     <div
@@ -29,7 +30,8 @@ export default function WishlistModal({ isOpen, onClose }) {
 
           <button
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 transition-colors flex-shrink-0"
+            aria-label="Close Wishlist"
           >
             <X className="w-5 h-5" />
           </button>

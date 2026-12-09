@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   X, 
   Plus, 
@@ -7,7 +7,6 @@ import {
   Video, 
   Image as ImageIcon, 
   Package, 
-  RotateCcw, 
   Check, 
   ExternalLink, 
   MessageSquare, 
@@ -33,7 +32,10 @@ import {
   Settings,
   Tag,
   ToggleLeft,
-  ToggleRight
+  ToggleRight,
+  PauseCircle,
+  PlayCircle,
+  LogOut
 } from 'lucide-react';
 import { useCart, OFFICIAL_PHONE } from '../context/CartContext';
 
@@ -67,8 +69,8 @@ export default function AdminCatalogModal() {
     addProduct, 
     updateProduct, 
     updateProductStock,
+    toggleProductPause,
     deleteProduct, 
-    resetToDefaultCatalog,
     orders,
     updateOrderStatus,
     logout,
@@ -119,9 +121,18 @@ export default function AdminCatalogModal() {
   const [testCreditAmount, setTestCreditAmount] = useState('');
   const [testWebhookStatus, setTestWebhookStatus] = useState('');
   const [isSavingOtpPolicy, setIsSavingOtpPolicy] = useState(false);
+  const [catalogListMode, setCatalogListMode] = useState('live'); // 'live' | 'paused'
+  const [stockFilter, setStockFilter] = useState('all'); // 'all' | 'ordered' | 'low' | 'out'
+  const [pausingId, setPausingId] = useState(null);
 
   const imageFileInputRef = useRef(null);
   const videoFileInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!isAdminModalOpen) return;
+    refreshProducts();
+    refreshOrders();
+  }, [isAdminModalOpen, refreshProducts, refreshOrders]);
 
   // Form state
   const initialForm = {
@@ -309,22 +320,6 @@ export default function AdminCatalogModal() {
     }
   };
 
-  const handleResetCatalog = async () => {
-    if (!window.confirm('Reset catalogue to the 5 default items?')) {
-      return;
-    }
-    setIsSaving(true);
-    setErrorMessage('');
-    try {
-      await resetToDefaultCatalog();
-      showSuccess('Restored 5 default items.');
-    } catch (err) {
-      showError(err.message || 'Could not reset catalogue.');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
   // Calculate discount percentage
   const calcDiscountPercent = () => {
     if (formData.originalPrice > formData.price) {
@@ -339,31 +334,43 @@ export default function AdminCatalogModal() {
       onClick={() => setIsAdminModalOpen(false)}
     >
       <div
-        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-5xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden"
+        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-5xl w-full max-h-[94dvh] sm:max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="flex-shrink-0 p-4 sm:p-6 border-b border-brand-border bg-slate-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
-              <Package className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-display text-lg sm:text-xl font-extrabold text-white uppercase tracking-wider">
-                  Admin Catalogue Portal
-                </h2>
-                <span className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold px-2 py-0.5 rounded-full">
-                  ADMIN ACCESS
-                </span>
+        <div className="flex-shrink-0 p-3.5 sm:p-5 border-b border-brand-border bg-slate-950 space-y-2.5 sm:space-y-0 sm:flex sm:items-center sm:justify-between gap-3">
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-red-600/20 border border-red-500/50 flex items-center justify-center text-red-400 flex-shrink-0">
+                <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
-              <p className="text-xs text-slate-400">
-                Haryana Sports Wear • Halwara, Ludhiana • Hotline: +91 {OFFICIAL_PHONE}
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="font-display text-base sm:text-xl font-extrabold text-white uppercase tracking-wider truncate">
+                    Admin Portal
+                  </h2>
+                  <span className="bg-red-600 text-white border border-red-400/70 text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wide">
+                    LOGGED IN AS ADMIN
+                  </span>
+                </div>
+                <p className="text-[11px] sm:text-xs text-slate-400 truncate">
+                  Haryana Sports Wear • +91 {OFFICIAL_PHONE}
+                </p>
+              </div>
             </div>
+
+            {/* Mobile Close Button Always Visible Top-Right */}
+            <button
+              type="button"
+              onClick={() => setIsAdminModalOpen(false)}
+              className="sm:hidden w-9 h-9 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 flex-shrink-0"
+              aria-label="Close Admin Portal"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2 self-end sm:self-center">
+          <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
             <span
               className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full border ${
                 storageMode === 'supabase'
@@ -372,48 +379,62 @@ export default function AdminCatalogModal() {
               }`}
               title={
                 storageMode === 'supabase'
-                  ? 'Changes publish directly to Supabase PostgreSQL + Storage for all Vercel visitors'
-                  : 'Currently running in browser localStorage demo mode (connect Supabase in Vercel for global publishing)'
+                  ? 'Changes publish directly to live database for all visitors'
+                  : 'Currently running in browser localStorage demo mode'
               }
             >
               <Database className="w-3 h-3" />
               <span>{storageMode === 'supabase' ? 'Supabase Live' : 'Local Demo Mode'}</span>
             </span>
 
-            <button
-              type="button"
-              onClick={() => {
-                refreshProducts();
-                refreshOrders();
-              }}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-              title="Sync latest products & orders"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  refreshProducts();
+                  refreshOrders();
+                }}
+                className="p-2 rounded-xl text-slate-300 hover:text-white bg-slate-900 hover:bg-slate-800 border border-brand-border transition-colors"
+                title="Sync latest products & orders"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
 
-            <button
-              onClick={() => setIsAdminModalOpen(false)}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
+              <button
+                type="button"
+                onClick={logout}
+                className="px-2.5 py-1.5 rounded-xl bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/40 text-xs font-bold flex items-center gap-1 transition-colors"
+                title="Logout from Admin"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Logout</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsAdminModalOpen(false)}
+                className="hidden sm:flex w-9 h-9 items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 transition-colors"
+                aria-label="Close Admin Portal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="flex-shrink-0 px-4 sm:px-6 border-b border-brand-border bg-brand-dark/90 flex items-center justify-between flex-wrap gap-2">
-          <div className="flex items-center gap-1 sm:gap-4">
+        {/* Tab Navigation (Mobile Horizontal Scroll + Quick Add Button) */}
+        <div className="flex-shrink-0 px-3 sm:px-6 border-b border-brand-border bg-brand-dark/90 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1 sm:gap-3 overflow-x-auto scrollbar-none flex-nowrap min-w-0">
             <button
               onClick={() => setActiveTab('catalog')}
-              className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+              className={`py-3 px-2.5 sm:px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-1.5 whitespace-nowrap flex-shrink-0 ${
                 activeTab === 'catalog' 
                   ? 'border-amber-400 text-amber-400' 
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
               <Package className="w-4 h-4" />
-              <span>Products Catalogue ({products.length})</span>
+              <span>Catalogue ({products.length})</span>
             </button>
 
             <button
@@ -421,19 +442,19 @@ export default function AdminCatalogModal() {
                 setActiveTab('orders');
                 refreshOrders();
               }}
-              className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+              className={`py-3 px-2.5 sm:px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-1.5 whitespace-nowrap flex-shrink-0 ${
                 activeTab === 'orders' 
                   ? 'border-amber-400 text-amber-400' 
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
               <ShoppingBag className="w-4 h-4" />
-              <span>Orders & Payments ({orders.length})</span>
+              <span>Orders ({orders.length})</span>
             </button>
 
             <button
               onClick={() => setActiveTab('coupons')}
-              className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+              className={`py-3 px-2.5 sm:px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-1.5 whitespace-nowrap flex-shrink-0 ${
                 activeTab === 'coupons'
                   ? 'border-amber-400 text-amber-400'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -454,18 +475,18 @@ export default function AdminCatalogModal() {
                 refreshVerifiedUsers();
                 setActiveTab('settings');
               }}
-              className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+              className={`py-3 px-2.5 sm:px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-1.5 whitespace-nowrap flex-shrink-0 ${
                 activeTab === 'settings'
                   ? 'border-amber-400 text-amber-400'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
               <Settings className="w-4 h-4" />
-              <span>UPI & OTP Settings</span>
+              <span>UPI &amp; OTP</span>
             </button>
 
             {activeTab === 'form' && (
-              <span className="py-3 px-3 text-xs sm:text-sm font-bold border-b-2 border-emerald-400 text-emerald-400 flex items-center gap-2">
+              <span className="py-3 px-2.5 text-xs sm:text-sm font-bold border-b-2 border-emerald-400 text-emerald-400 flex items-center gap-1.5 whitespace-nowrap flex-shrink-0">
                 <Edit3 className="w-4 h-4" />
                 <span>{editingId ? 'Edit Item' : 'Add Item'}</span>
               </span>
@@ -473,24 +494,13 @@ export default function AdminCatalogModal() {
           </div>
 
           {activeTab === 'catalog' && (
-            <div className="flex items-center gap-2 py-2">
-              <button
-                onClick={handleResetCatalog}
-                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 transition-colors flex items-center gap-1"
-                title="Reset to 5 default items"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset 5 Items</span>
-              </button>
-
-              <button
-                onClick={handleOpenAddForm}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-yellow-400 hover:to-amber-300 transition-all flex items-center gap-1.5 shadow-md"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Item</span>
-              </button>
-            </div>
+            <button
+              onClick={handleOpenAddForm}
+              className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-yellow-400 hover:to-amber-300 transition-all flex items-center gap-1 shadow-md flex-shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Item</span>
+            </button>
           )}
         </div>
 
@@ -545,64 +555,191 @@ export default function AdminCatalogModal() {
               }
             }
 
-            const totalStockUnits = products.reduce((sum, p) => sum + (Number(p.stockQuantity ?? 25) || 0), 0);
-            const lowStockCount = products.filter(p => {
+            const activeProducts = products.filter(p => !p.isPaused);
+            const pausedProducts = products.filter(p => Boolean(p.isPaused));
+
+            const totalStockUnits = activeProducts.reduce((sum, p) => sum + (Number(p.stockQuantity ?? 25) || 0), 0);
+            const lowStockCount = activeProducts.filter(p => {
               const s = Number(p.stockQuantity ?? 25);
               const t = Number(p.lowStockThreshold ?? 5);
               return s > 0 && s <= t;
             }).length;
-            const outOfStockCount = products.filter(p => Number(p.stockQuantity ?? 25) <= 0).length;
+            const outOfStockCount = activeProducts.filter(p => Number(p.stockQuantity ?? 25) <= 0).length;
             const totalUnitsOrdered = products.reduce(
               (sum, p) => sum + Math.max(Number(p.soldCount ?? 0), orderedByProductId[p.id] || 0),
               0
             );
 
+            const baseList = catalogListMode === 'paused' ? pausedProducts : activeProducts;
+            const visibleProducts = baseList.filter(p => {
+              if (catalogListMode === 'paused') return true;
+              const stockQty = Number(p.stockQuantity ?? 25);
+              const lowThresh = Number(p.lowStockThreshold ?? 5);
+              const orderedUnits = Math.max(Number(p.soldCount ?? 0), orderedByProductId[p.id] || 0);
+              if (stockFilter === 'low') return stockQty > 0 && stockQty <= lowThresh;
+              if (stockFilter === 'out') return stockQty <= 0;
+              if (stockFilter === 'ordered') return orderedUnits > 0;
+              return true;
+            });
+
+            const toggleStockFilter = (nextFilter) => {
+              setCatalogListMode('live');
+              setStockFilter(prev => (prev === nextFilter ? 'all' : nextFilter));
+            };
+
             return (
               <div className="space-y-4">
-                {/* Inventory KPI Strip */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="p-3 bg-brand-dark border border-brand-border rounded-2xl">
+                {/* Interactive Reactive Inventory KPI Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCatalogListMode('live');
+                      setStockFilter('all');
+                    }}
+                    className={`p-3 bg-brand-dark rounded-2xl text-left border transition-all active:scale-95 ${
+                      catalogListMode === 'live' && stockFilter === 'all'
+                        ? 'border-emerald-400 ring-2 ring-emerald-500/30'
+                        : 'border-brand-border hover:border-emerald-500/40'
+                    }`}
+                  >
                     <p className="text-[10px] uppercase font-bold text-slate-400">Live Stock Units</p>
                     <p className="text-xl font-display font-black text-emerald-400 mt-0.5">{totalStockUnits}</p>
-                  </div>
-                  <div className="p-3 bg-brand-dark border border-sky-500/30 rounded-2xl">
+                    <p className="text-[10px] text-slate-400 mt-0.5">Tap for all live</p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleStockFilter('ordered')}
+                    className={`p-3 bg-brand-dark rounded-2xl text-left border transition-all active:scale-95 ${
+                      catalogListMode === 'live' && stockFilter === 'ordered'
+                        ? 'border-sky-400 ring-2 ring-sky-500/30'
+                        : 'border-sky-500/30 hover:border-sky-400/60'
+                    }`}
+                  >
                     <p className="text-[10px] uppercase font-bold text-sky-400">Total Units Ordered</p>
                     <p className="text-xl font-display font-black text-sky-300 mt-0.5">{totalUnitsOrdered}</p>
-                  </div>
-                  <div className="p-3 bg-brand-dark border border-amber-500/30 rounded-2xl">
+                    <p className="text-[10px] text-slate-400 mt-0.5">Tap to filter ordered</p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleStockFilter('low')}
+                    className={`p-3 bg-brand-dark rounded-2xl text-left border transition-all active:scale-95 ${
+                      catalogListMode === 'live' && stockFilter === 'low'
+                        ? 'border-amber-400 ring-2 ring-amber-500/30'
+                        : 'border-amber-500/30 hover:border-amber-400/60'
+                    }`}
+                  >
                     <p className="text-[10px] uppercase font-bold text-amber-400">Low Stock Alerts</p>
                     <p className="text-xl font-display font-black text-amber-300 mt-0.5">{lowStockCount}</p>
-                  </div>
-                  <div className="p-3 bg-brand-dark border border-red-500/30 rounded-2xl">
+                    <p className="text-[10px] text-slate-400 mt-0.5">Tap to view alerts</p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleStockFilter('out')}
+                    className={`p-3 bg-brand-dark rounded-2xl text-left border transition-all active:scale-95 ${
+                      catalogListMode === 'live' && stockFilter === 'out'
+                        ? 'border-red-400 ring-2 ring-red-500/30'
+                        : 'border-red-500/30 hover:border-red-400/60'
+                    }`}
+                  >
                     <p className="text-[10px] uppercase font-bold text-red-400">Out of Stock</p>
                     <p className="text-xl font-display font-black text-red-400 mt-0.5">{outOfStockCount}</p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">Tap to restock</p>
+                  </button>
+                </div>
+
+                {/* Live Items vs Paused Items List Switcher */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2 bg-brand-dark p-1 rounded-xl border border-brand-border">
+                    <button
+                      type="button"
+                      onClick={() => setCatalogListMode('live')}
+                      className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 ${
+                        catalogListMode === 'live'
+                          ? 'bg-emerald-600 text-white shadow'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <PlayCircle className="w-3.5 h-3.5" />
+                      <span>Live Products ({activeProducts.length})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCatalogListMode('paused');
+                        setStockFilter('all');
+                      }}
+                      className={`flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 ${
+                        catalogListMode === 'paused'
+                          ? 'bg-amber-500 text-slate-950 shadow'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <PauseCircle className="w-3.5 h-3.5" />
+                      <span>Paused List ({pausedProducts.length})</span>
+                    </button>
                   </div>
+
+                  {catalogListMode === 'live' && stockFilter !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setStockFilter('all')}
+                      className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold hover:bg-amber-500/25"
+                    >
+                      Showing Filtered View • Tap to Show All ({activeProducts.length})
+                    </button>
+                  )}
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-slate-400 pb-1">
-                  <span>Manage products, stock quantities, and ordered unit counts.</span>
-                  <span className="font-mono text-amber-400 font-bold">{products.length} Live Items</span>
-                </div>
-
+                {visibleProducts.length === 0 ? (
+                  <div className="py-10 px-4 text-center bg-brand-dark/60 border border-brand-border rounded-2xl space-y-2">
+                    <Package className="w-10 h-10 text-slate-500 mx-auto" />
+                    <p className="text-sm font-bold text-white uppercase">
+                      {catalogListMode === 'paused'
+                        ? 'No Paused Products'
+                        : stockFilter === 'low'
+                        ? 'No Low Stock Alerts'
+                        : stockFilter === 'out'
+                        ? 'No Out of Stock Products'
+                        : stockFilter === 'ordered'
+                        ? 'No Ordered Products Yet'
+                        : 'No Live Products'}
+                    </p>
+                    <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                      {catalogListMode === 'paused'
+                        ? 'Tap Pause on any live item to hide it from customers and keep it saved here for future activation.'
+                        : 'Tap Live Stock Units above or Add Item to manage your products.'}
+                    </p>
+                  </div>
+                ) : (
                 <div className="grid grid-cols-1 gap-3">
-                  {products.map(prod => {
+                  {visibleProducts.map(prod => {
                     const stockQty = Number(prod.stockQuantity ?? 25);
                     const lowThresh = Number(prod.lowStockThreshold ?? 5);
                     const orderedUnits = Math.max(Number(prod.soldCount ?? 0), orderedByProductId[prod.id] || 0);
                     const isOut = stockQty <= 0;
                     const isLow = stockQty > 0 && stockQty <= lowThresh;
+                    const isPaused = Boolean(prod.isPaused);
 
                     return (
                       <div
                         key={prod.id}
-                        className="bg-brand-dark/80 border border-brand-border hover:border-slate-600 rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all"
+                        className={`border rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 transition-all ${
+                          isPaused
+                            ? 'bg-slate-900/80 border-amber-500/35'
+                            : 'bg-brand-dark/80 border-brand-border hover:border-slate-600'
+                        }`}
                       >
-                        <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="flex items-center gap-3 min-w-0 w-full sm:w-auto">
                           <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-slate-900 border border-brand-border flex-shrink-0">
                             <img
                               src={prod.image}
                               alt={prod.name}
-                              className="w-full h-full object-cover"
+                              className={`w-full h-full object-cover ${isPaused ? 'opacity-60 grayscale' : ''}`}
                             />
                             {prod.videoUrl && (
                               <span className="absolute bottom-1 right-1 bg-black/80 text-amber-400 p-1 rounded-md" title="Has product video">
@@ -611,16 +748,16 @@ export default function AdminCatalogModal() {
                             )}
                           </div>
 
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap mb-1">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                              {isPaused && (
+                                <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-amber-500 text-slate-950">
+                                  PAUSED (HIDDEN)
+                                </span>
+                              )}
                               <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-brand-border">
                                 {prod.sport}
                               </span>
-                              {prod.badge && (
-                                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                  {prod.badge}
-                                </span>
-                              )}
                               <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded border ${
                                 isOut
                                   ? 'bg-red-500/20 text-red-300 border-red-500/40'
@@ -628,7 +765,7 @@ export default function AdminCatalogModal() {
                                   ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
                                   : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                               }`}>
-                                {isOut ? 'OUT OF STOCK (0)' : isLow ? `LOW STOCK: ${stockQty} LEFT` : `${stockQty} IN STOCK`}
+                                {isOut ? 'OUT OF STOCK (0)' : isLow ? `LOW: ${stockQty} LEFT` : `${stockQty} IN STOCK`}
                               </span>
                               <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
                                 {orderedUnits} ORDERED
@@ -639,7 +776,7 @@ export default function AdminCatalogModal() {
                               {prod.name}
                             </h4>
 
-                            <div className="flex items-center gap-3 text-xs mt-1">
+                            <div className="flex items-center gap-2.5 text-xs mt-1">
                               <span className="text-white font-bold font-display">₹{prod.price}</span>
                               {prod.originalPrice && (
                                 <span className="text-slate-500 line-through">₹{prod.originalPrice}</span>
@@ -651,29 +788,60 @@ export default function AdminCatalogModal() {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0 flex-wrap">
+                        <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-shrink-0 flex-wrap pt-2 sm:pt-0 border-t sm:border-t-0 border-brand-border/40">
                           {/* Quick Restock Controls */}
                           <div className="flex items-center bg-brand-surface border border-brand-border rounded-xl overflow-hidden text-xs">
                             <button
                               type="button"
                               onClick={() => updateProductStock(prod.id, Math.max(0, stockQty - 1)).catch(err => showError(err.message))}
-                              className="px-2.5 py-1.5 hover:bg-slate-800 text-slate-300 font-bold"
+                              className="px-2.5 py-2 hover:bg-slate-800 text-slate-300 font-bold"
                               title="Decrease stock by 1"
                             >
                               -1
                             </button>
-                            <span className="px-2 font-mono font-bold text-white border-x border-brand-border">
+                            <span className="px-2.5 font-mono font-bold text-white border-x border-brand-border">
                               {stockQty}
                             </span>
                             <button
                               type="button"
                               onClick={() => updateProductStock(prod.id, stockQty + 5).catch(err => showError(err.message))}
-                              className="px-2.5 py-1.5 hover:bg-slate-800 text-emerald-400 font-bold"
+                              className="px-2.5 py-2 hover:bg-slate-800 text-emerald-400 font-bold"
                               title="Restock +5 units"
                             >
                               +5
                             </button>
                           </div>
+
+                          {/* Pause / Activate Live Button */}
+                          <button
+                            type="button"
+                            disabled={pausingId === prod.id}
+                            onClick={async () => {
+                              setPausingId(prod.id);
+                              setErrorMessage('');
+                              try {
+                                await toggleProductPause(prod.id, !isPaused);
+                                showSuccess(
+                                  !isPaused
+                                    ? `"${prod.name}" moved to Paused List (hidden from storefront).`
+                                    : `"${prod.name}" is now Live on storefront!`
+                                );
+                              } catch (err) {
+                                showError(err.message || 'Could not change item status.');
+                              } finally {
+                                setPausingId(null);
+                              }
+                            }}
+                            className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-colors disabled:opacity-50 ${
+                              isPaused
+                                ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500'
+                                : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border-amber-500/40'
+                            }`}
+                            title={isPaused ? 'Activate and show live to customers' : 'Pause item from live storefront'}
+                          >
+                            {isPaused ? <PlayCircle className="w-3.5 h-3.5" /> : <PauseCircle className="w-3.5 h-3.5" />}
+                            <span>{pausingId === prod.id ? '...' : isPaused ? 'Activate Live' : 'Pause'}</span>
+                          </button>
 
                           <button
                             onClick={() => handleOpenEditForm(prod)}
@@ -696,6 +864,7 @@ export default function AdminCatalogModal() {
                     );
                   })}
                 </div>
+                )}
               </div>
             );
           })()}
@@ -723,26 +892,58 @@ export default function AdminCatalogModal() {
 
             return (
               <div className="space-y-4">
-                {/* Summary KPI Strip */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="p-3 bg-brand-dark border border-brand-border rounded-2xl">
+                {/* Interactive Summary KPI Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentFilter('all')}
+                    className={`p-3 bg-brand-dark rounded-2xl text-left border transition-all active:scale-95 ${
+                      paymentFilter === 'all'
+                        ? 'border-amber-400 ring-2 ring-amber-500/30'
+                        : 'border-brand-border hover:border-slate-500'
+                    }`}
+                  >
                     <p className="text-[10px] uppercase font-bold text-slate-400">Total Orders</p>
                     <p className="text-xl font-display font-black text-white mt-0.5">{orders.length}</p>
-                  </div>
-                  <div className="p-3 bg-brand-dark border border-emerald-500/30 rounded-2xl">
+                    <p className="text-[10px] text-slate-400 mt-0.5">Tap for all</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentFilter('all')}
+                    className="p-3 bg-brand-dark border border-emerald-500/30 hover:border-emerald-400 rounded-2xl text-left transition-all active:scale-95"
+                  >
                     <p className="text-[10px] uppercase font-bold text-emerald-400">Prepaid Revenue</p>
-                    <p className="text-xl font-display font-black text-emerald-300 mt-0.5">
+                    <p className="text-xl font-display font-black text-emerald-300 mt-0.5 truncate">
                       ₹{totalRevenue.toLocaleString('en-IN')}
                     </p>
-                  </div>
-                  <div className="p-3 bg-brand-dark border border-amber-500/30 rounded-2xl">
+                    <p className="text-[10px] text-slate-400 mt-0.5">All UPI sales</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentFilter(prev => (prev === 'pending' ? 'all' : 'pending'))}
+                    className={`p-3 bg-brand-dark rounded-2xl text-left border transition-all active:scale-95 ${
+                      paymentFilter === 'pending'
+                        ? 'border-amber-400 ring-2 ring-amber-500/30'
+                        : 'border-amber-500/30 hover:border-amber-400/60'
+                    }`}
+                  >
                     <p className="text-[10px] uppercase font-bold text-amber-400">Pending Payment Check</p>
                     <p className="text-xl font-display font-black text-amber-300 mt-0.5">{pendingCount}</p>
-                  </div>
-                  <div className="p-3 bg-brand-dark border border-sky-500/30 rounded-2xl">
+                    <p className="text-[10px] text-slate-400 mt-0.5">Tap to verify</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentFilter(prev => (prev === 'verified' ? 'all' : 'verified'))}
+                    className={`p-3 bg-brand-dark rounded-2xl text-left border transition-all active:scale-95 ${
+                      paymentFilter === 'verified'
+                        ? 'border-sky-400 ring-2 ring-sky-500/30'
+                        : 'border-sky-500/30 hover:border-sky-400/60'
+                    }`}
+                  >
                     <p className="text-[10px] uppercase font-bold text-sky-400">Payment Verified</p>
                     <p className="text-xl font-display font-black text-sky-300 mt-0.5">{verifiedCount}</p>
-                  </div>
+                    <p className="text-[10px] text-slate-400 mt-0.5">Tap to filter</p>
+                  </button>
                 </div>
 
                 {/* Search & Payment Filter Bar */}
