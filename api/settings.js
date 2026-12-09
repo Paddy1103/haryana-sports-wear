@@ -51,6 +51,7 @@ export default async function handler(req, res) {
     let coupons = DEFAULT_COUPONS;
     let autoUpiEnabled = true;
     let upiWebhookSecret = getDefaultWebhookSecret();
+    let otpOnceOnly = true;
     const isAdminReq = verifyAdminRequest(req);
 
     if (supabase) {
@@ -65,7 +66,8 @@ export default async function handler(req, res) {
             'coupons_enabled',
             'coupons_list',
             'auto_upi_enabled',
-            'upi_webhook_secret'
+            'upi_webhook_secret',
+            'otp_once_only'
           ]);
 
         if (Array.isArray(data)) {
@@ -92,6 +94,9 @@ export default async function handler(req, res) {
             if (row.key === 'upi_webhook_secret' && row.value) {
               upiWebhookSecret = row.value;
             }
+            if (row.key === 'otp_once_only' && row.value !== undefined) {
+              otpOnceOnly = row.value !== 'false';
+            }
           }
         }
       } catch {
@@ -107,6 +112,7 @@ export default async function handler(req, res) {
       couponsEnabled,
       coupons,
       autoUpiEnabled,
+      otpOnceOnly,
       ...(isAdminReq ? { upiWebhookSecret } : {})
     });
   }
@@ -183,6 +189,14 @@ export default async function handler(req, res) {
         });
       }
 
+      if (body.otpOnceOnly !== undefined) {
+        rows.push({
+          key: 'otp_once_only',
+          value: body.otpOnceOnly ? 'true' : 'false',
+          updated_at: now
+        });
+      }
+
       if (rows.length === 0) {
         return res.status(400).json({ error: 'No settings provided to update.' });
       }
@@ -201,7 +215,8 @@ export default async function handler(req, res) {
         couponsEnabled: body.couponsEnabled,
         coupons: sanitizedCoupons,
         autoUpiEnabled: body.autoUpiEnabled,
-        upiWebhookSecret: body.upiWebhookSecret
+        upiWebhookSecret: body.upiWebhookSecret,
+        otpOnceOnly: body.otpOnceOnly
       });
     } catch (err) {
       console.error('[/api/settings] error:', err);

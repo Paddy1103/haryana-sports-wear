@@ -203,6 +203,21 @@ export function CartProvider({ children }) {
 
   const [autoUpiEnabled, setAutoUpiEnabled] = useState(true);
   const [upiWebhookSecret, setUpiWebhookSecret] = useState('');
+  const [otpOnceOnly, setOtpOnceOnly] = useState(() => {
+    try {
+      return localStorage.getItem('hsw_otp_once_only') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [verifiedUsers, setVerifiedUsers] = useState(() => {
+    try {
+      const saved = localStorage.getItem('hsw_verified_phones');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const activeCoupons = couponsEnabled ? coupons.filter(c => c.active !== false) : [];
 
@@ -237,6 +252,11 @@ export function CartProvider({ children }) {
       if (data.autoUpiEnabled !== undefined) {
         setAutoUpiEnabled(Boolean(data.autoUpiEnabled));
       }
+      if (data.otpOnceOnly !== undefined) {
+        const nextOtpOnce = Boolean(data.otpOnceOnly);
+        setOtpOnceOnly(nextOtpOnce);
+        try { localStorage.setItem('hsw_otp_once_only', String(nextOtpOnce)); } catch {}
+      }
       if (data.upiWebhookSecret) {
         setUpiWebhookSecret(data.upiWebhookSecret);
       }
@@ -244,6 +264,61 @@ export function CartProvider({ children }) {
       // ignore local fallback
     }
   }, [user?.adminPin]);
+
+  const updateOtpPolicySetting = async (nextOtpOnceOnly) => {
+    const cleanVal = Boolean(nextOtpOnceOnly);
+    if (storageMode === 'supabase') {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': user.adminPin || ''
+        },
+        body: JSON.stringify({ otpOnceOnly: cleanVal })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save OTP login policy');
+    }
+    setOtpOnceOnly(cleanVal);
+    try { localStorage.setItem('hsw_otp_once_only', String(cleanVal)); } catch {}
+  };
+
+  const refreshVerifiedUsers = useCallback(async (pinOverride = null) => {
+    const activePin = pinOverride || user?.adminPin;
+    if (!activePin || storageMode !== 'supabase') return;
+    try {
+      const res = await fetch('/api/otp', {
+        headers: { 'x-admin-pin': activePin },
+        cache: 'no-store'
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) return;
+      const data = await res.json();
+      if (data.configured && Array.isArray(data.users)) {
+        setVerifiedUsers(data.users);
+      }
+    } catch {
+      // ignore
+    }
+  }, [user?.adminPin, storageMode]);
+
+  const revokeVerifiedUser = async (targetPhone) => {
+    const cleanTarget = String(targetPhone || '').replace(/[^0-9]/g, '').slice(-10);
+    if (!cleanTarget) return;
+    if (storageMode === 'supabase') {
+      const res = await fetch(`/api/otp?phone=${encodeURIComponent(cleanTarget)}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-pin': user.adminPin || '' }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not reset user OTP verification');
+    }
+    setVerifiedUsers(prev => {
+      const next = prev.filter(u => String(u.phone || '').slice(-10) !== cleanTarget);
+      try { localStorage.setItem('hsw_verified_phones', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
 
   const updateAutoUpiSettings = async (nextEnabled, nextSecret = null) => {
     const payload = {};
@@ -459,9 +534,22 @@ export function CartProvider({ children }) {
     setUser(newUser);
     setIsAuthModalOpen(false);
 
+    if (!isAdminUser && cleanPhone.length === 10) {
+      setVerifiedUsers(prev => {
+        const filtered = prev.filter(u => String(u.phone || '').slice(-10) !== cleanPhone);
+        const next = [
+          { phone: cleanPhone, name: newUser.name, role: 'customer', last_login: new Date().toISOString() },
+          ...filtered
+        ];
+        try { localStorage.setItem('hsw_verified_phones', JSON.stringify(next)); } catch {}
+        return next;
+      });
+    }
+
     if (isAdminUser && storageMode === 'supabase' && adminPin) {
       refreshOrders(adminPin);
       refreshSettings(adminPin);
+      refreshVerifiedUsers(adminPin);
     }
 
     if (authCallback) {
@@ -1077,6 +1165,11 @@ export function CartProvider({ children }) {
         autoUpiEnabled,
         upiWebhookSecret,
         updateAutoUpiSettings,
+        otpOnceOnly,
+        updateOtpPolicySetting,
+        verifiedUsers,
+        refreshVerifiedUsers,
+        revokeVerifiedUser,
         couponsEnabled,
         coupons,
         activeCoupons,

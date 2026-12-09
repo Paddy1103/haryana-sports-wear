@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import {
   getSupabaseAdmin,
   getExpectedAdminPin,
+  verifyAdminRequest,
   readJsonBody
 } from './_supabase.js';
 
@@ -21,8 +22,55 @@ function createChallengeToken(phone, role, otpCode, expiresAt) {
 }
 
 export default async function handler(req, res) {
+  const supabase = getSupabaseAdmin();
+
+  // Admin: List OTP-verified customers
+  if (req.method === 'GET') {
+    if (!verifyAdminRequest(req)) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized: invalid or missing Admin PIN' });
+    }
+    if (!supabase) {
+      return res.status(200).json({ ok: true, configured: false, users: [] });
+    }
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .select('phone, name, role, last_login, created_at')
+        .order('last_login', { ascending: false });
+
+      if (error) throw error;
+      return res.status(200).json({ ok: true, configured: true, users: data || [] });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err.message || 'Could not load users.' });
+    }
+  }
+
+  // Admin: Revoke verification for a customer so they must verify Mobile OTP again next login
+  if (req.method === 'DELETE') {
+    if (!verifyAdminRequest(req)) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized: invalid or missing Admin PIN' });
+    }
+    const cleanTarget = String(req.query?.phone || '').replace(/[^0-9]/g, '').slice(-10);
+    if (cleanTarget.length !== 10) {
+      return res.status(400).json({ ok: false, error: 'Valid 10-digit phone is required.' });
+    }
+    if (!supabase) {
+      return res.status(200).json({ ok: true });
+    }
+    try {
+      const { error } = await supabase
+        .from('users')
+        .delete()
+        .eq('phone', cleanTarget);
+      if (error) throw error;
+      return res.status(200).json({ ok: true, phone: cleanTarget });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err.message || 'Could not reset verification.' });
+    }
+  }
+
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
+    res.setHeader('Allow', 'GET, POST, DELETE');
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
@@ -39,8 +87,6 @@ export default async function handler(req, res) {
         return res.status(401).json({ ok: false, error: 'Incorrect Admin Security PIN.' });
       }
     }
-
-    const supabase = getSupabaseAdmin();
 
     // Verify Phone.Email SMS OTP token URL securely on the server
     if (action === 'verify-phone-email') {
@@ -99,6 +145,62 @@ export default async function handler(req, res) {
 
     if (cleanPhone.length !== 10) {
       return res.status(400).json({ ok: false, error: 'Please enter a valid 10-digit mobile number.' });
+    }
+
+    // Returning verified customer check: skip repeat OTP if Admin enabled "OTP Only Once"
+    if (action === 'quick-login') {
+      if (role !== 'customer') {
+        return res.status(200).json({ ok: true, alreadyVerified: false });
+      }
+
+      let otpOnceOnly = true;
+      if (supabase) {
+        try {
+          const { data: policyRow } = await supabase
+            .from('store_settings')
+            .select('value')
+            .eq('key', 'otp_once_only')
+            .maybeSingle();
+          if (policyRow && policyRow.value !== undefined) {
+            otpOnceOnly = policyRow.value !== 'false';
+          }
+        } catch {
+          // default true
+        }
+      }
+
+      if (!otpOnceOnly || !supabase) {
+        return res.status(200).json({ ok: true, alreadyVerified: false, otpOnceOnly });
+      }
+
+      const { data: existingUser } = await supabase
+        .from('users')
+        .select('phone, name, role')
+        .eq('phone', cleanPhone)
+        .maybeSingle();
+
+      if (existingUser && existingUser.phone) {
+        await supabase
+          .from('users')
+          .update({ last_login: new Date().toISOString() })
+          .eq('phone', cleanPhone)
+          .then(() => {})
+          .catch(() => {});
+
+        return res.status(200).json({
+          ok: true,
+          alreadyVerified: true,
+          user: {
+            phone: cleanPhone,
+            name: existingUser.name && existingUser.name !== 'Store Admin' ? existingUser.name : 'Customer',
+            role: 'customer',
+            isLoggedIn: true,
+            adminPin: ''
+          }
+        });
+      }
+
+      return res.status(200).json({ ok: true, alreadyVerified: false, otpOnceOnly: true });
     }
 
     if (action === 'send') {

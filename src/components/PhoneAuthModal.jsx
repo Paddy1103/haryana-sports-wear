@@ -19,10 +19,13 @@ export default function PhoneAuthModal() {
     setIsAuthModalOpen,
     authMode,
     loginWithPhone,
-    phoneEmailClientId
+    phoneEmailClientId,
+    otpOnceOnly,
+    storageMode,
+    verifiedUsers
   } = useCart();
 
-  const [step, setStep] = useState('phone'); // 'phone' | 'otp'
+  const [step, setStep] = useState('phone'); // 'phone' | 'phone-email' | 'otp'
   const [phone, setPhone] = useState('');
   const [adminPin, setAdminPin] = useState('');
   const [otp, setOtp] = useState('');
@@ -38,6 +41,9 @@ export default function PhoneAuthModal() {
   const cleanPhoneDigits = phone.replace(/[^0-9]/g, '').slice(-10);
   const activeClientId = String(phoneEmailClientId || '').trim();
   const showPhoneEmailWidget = !isAdminLogin && Boolean(activeClientId);
+  const directPhoneEmailMode = showPhoneEmailWidget && !otpOnceOnly;
+  const shouldMountPhoneEmailWidget =
+    isAuthModalOpen && showPhoneEmailWidget && (directPhoneEmailMode || step === 'phone-email');
 
   useEffect(() => {
     if (isAuthModalOpen) {
@@ -50,7 +56,7 @@ export default function PhoneAuthModal() {
   }, [isAuthModalOpen, authMode]);
 
   useEffect(() => {
-    if (!isAuthModalOpen || !showPhoneEmailWidget) return;
+    if (!shouldMountPhoneEmailWidget) return;
 
     let cancelled = false;
 
@@ -117,7 +123,7 @@ export default function PhoneAuthModal() {
       script.remove();
       delete window.phoneEmailListener;
     };
-  }, [isAuthModalOpen, showPhoneEmailWidget, activeClientId, setIsAuthModalOpen]);
+  }, [shouldMountPhoneEmailWidget, activeClientId, setIsAuthModalOpen]);
 
   if (!isAuthModalOpen) return null;
 
@@ -180,6 +186,44 @@ export default function PhoneAuthModal() {
 
     setLoading(true);
     try {
+      // Returning customer quick sign-in when "Verify OTP Only Once" is enabled
+      if (!isAdminLogin && otpOnceOnly) {
+        if (storageMode === 'supabase') {
+          const quickRes = await fetch('/api/otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'quick-login',
+              phone: cleanPhoneDigits,
+              role: 'customer'
+            })
+          });
+          const quickContent = quickRes.headers.get('content-type') || '';
+          if (quickRes.ok && quickContent.includes('application/json')) {
+            const quickData = await quickRes.json();
+            if (quickData.alreadyVerified && quickData.user) {
+              loginWithPhone(quickData.user.phone, quickData.user.name, false, '');
+              handleClose();
+              return;
+            }
+          }
+        } else {
+          const localMatch = (verifiedUsers || []).find(
+            u => String(u.phone || '').slice(-10) === cleanPhoneDigits
+          );
+          if (localMatch) {
+            loginWithPhone(localMatch.phone, localMatch.name, false, '');
+            handleClose();
+            return;
+          }
+        }
+
+        if (showPhoneEmailWidget) {
+          setStep('phone-email');
+          return;
+        }
+      }
+
       const data = await requestOtpFromServer();
       setChallengeData({
         challengeToken: data.challengeToken,
@@ -296,15 +340,17 @@ export default function PhoneAuthModal() {
           )}
 
           {/* PURE USER LOGIN (Crisp, Clear, Login-Only) */}
-          {showPhoneEmailWidget ? (
+          {(directPhoneEmailMode || step === 'phone-email') ? (
             <div className="space-y-4">
               <div className="p-5 bg-slate-900 border border-slate-700 rounded-2xl text-center space-y-4">
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 uppercase tracking-wider">
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Login with Mobile OTP</span>
+                  <span>{step === 'phone-email' ? 'First-Time Mobile Verification' : 'Login with Mobile OTP'}</span>
                 </div>
                 <p className="text-xs text-slate-200 leading-relaxed">
-                  Tap below, enter your mobile number, and verify with the SMS OTP sent to your phone.
+                  {step === 'phone-email'
+                    ? 'Verify +91 ' + cleanPhoneDigits + ' once via SMS OTP — next time you can sign in without OTP.'
+                    : 'Tap below, enter your mobile number, and verify with the SMS OTP sent to your phone.'}
                 </p>
 
                 {loading ? (
@@ -319,6 +365,19 @@ export default function PhoneAuthModal() {
                       data-client-id={activeClientId}
                     />
                   </div>
+                )}
+
+                {step === 'phone-email' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep('phone');
+                      setError('');
+                    }}
+                    className="text-xs text-slate-400 hover:text-white underline"
+                  >
+                    Use a different mobile number
+                  </button>
                 )}
               </div>
             </div>
@@ -344,6 +403,11 @@ export default function PhoneAuthModal() {
                     autoFocus
                   />
                 </div>
+                {!isAdminLogin && otpOnceOnly && (
+                  <p className="text-[11px] text-emerald-400 mt-1.5 font-medium">
+                    Verified before? Just enter your number — no repeat OTP needed.
+                  </p>
+                )}
               </div>
 
               {isAdminLogin && (
@@ -372,11 +436,11 @@ export default function PhoneAuthModal() {
                 className="w-full py-3 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-yellow-400 hover:to-amber-400 text-slate-950 font-display font-extrabold uppercase tracking-wider rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
               >
                 {loading ? (
-                  <span>Sending OTP...</span>
+                  <span>Checking...</span>
                 ) : (
                   <>
                     <Phone className="w-4 h-4" />
-                    <span>Continue with OTP</span>
+                    <span>{!isAdminLogin && otpOnceOnly ? 'Continue' : 'Continue with OTP'}</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}

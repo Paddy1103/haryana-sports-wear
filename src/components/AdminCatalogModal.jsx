@@ -81,6 +81,11 @@ export default function AdminCatalogModal() {
     autoUpiEnabled,
     upiWebhookSecret,
     updateAutoUpiSettings,
+    otpOnceOnly,
+    updateOtpPolicySetting,
+    verifiedUsers,
+    refreshVerifiedUsers,
+    revokeVerifiedUser,
     couponsEnabled,
     coupons,
     updateCouponSettings
@@ -113,6 +118,7 @@ export default function AdminCatalogModal() {
   const [isSavingAutoUpi, setIsSavingAutoUpi] = useState(false);
   const [testCreditAmount, setTestCreditAmount] = useState('');
   const [testWebhookStatus, setTestWebhookStatus] = useState('');
+  const [isSavingOtpPolicy, setIsSavingOtpPolicy] = useState(false);
 
   const imageFileInputRef = useRef(null);
   const videoFileInputRef = useRef(null);
@@ -445,6 +451,7 @@ export default function AdminCatalogModal() {
                 setMerchantNameInput(merchantName || 'Haryana Sports Wear');
                 setPhoneEmailInput(phoneEmailClientId ?? '14394453035108648747');
                 refreshSettings();
+                refreshVerifiedUsers();
                 setActiveTab('settings');
               }}
               className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
@@ -1539,6 +1546,125 @@ function checkBankCreditEmails() {
                     </div>
                     {testWebhookStatus && (
                       <p className="text-[11px] text-emerald-300 font-medium">{testWebhookStatus}</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Customer Repeat-OTP Policy & Verified Customers Manager */}
+                <div className="bg-brand-dark/90 p-6 rounded-2xl border border-amber-500/35 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Phone className="w-5 h-5 text-amber-400" />
+                        <h3 className="font-display font-bold text-base text-white uppercase">
+                          Returning Customer Login: {otpOnceOnly ? 'OTP Only Once (Skip Repeat OTP)' : 'OTP Every Login'}
+                        </h3>
+                      </div>
+                      <p className="text-xs text-slate-300 leading-relaxed">
+                        {otpOnceOnly
+                          ? 'Once a customer verifies their 10-digit mobile via OTP, they stay remembered on their browser AND can sign back in with just their mobile number without needing a second OTP.'
+                          : 'Customers must verify via Mobile OTP every time they log in again after logging out or switching browsers.'}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isSavingOtpPolicy}
+                      onClick={async () => {
+                        setIsSavingOtpPolicy(true);
+                        setErrorMessage('');
+                        try {
+                          const next = !otpOnceOnly;
+                          await updateOtpPolicySetting(next);
+                          showSuccess(
+                            next
+                              ? 'Enabled: Customers only need OTP once!'
+                              : 'Changed: Customers will verify OTP on every new login.'
+                          );
+                        } catch (err) {
+                          showError(err.message || 'Could not update OTP login policy.');
+                        } finally {
+                          setIsSavingOtpPolicy(false);
+                        }
+                      }}
+                      className={`px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2 flex-shrink-0 shadow transition-colors disabled:opacity-50 ${
+                        otpOnceOnly
+                          ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                          : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-brand-border'
+                      }`}
+                    >
+                      {otpOnceOnly ? <ToggleRight className="w-5 h-5" /> : <ToggleLeft className="w-5 h-5" />}
+                      <span>{otpOnceOnly ? 'OTP Once: ON' : 'OTP Every Time'}</span>
+                    </button>
+                  </div>
+
+                  {/* Verified Customers List (Admin can force re-OTP for any customer) */}
+                  <div className="pt-3 border-t border-brand-border/60 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h4 className="font-display font-bold text-xs text-amber-300 uppercase">
+                          OTP-Verified Customers ({(verifiedUsers || []).length})
+                        </h4>
+                        <p className="text-[11px] text-slate-400">
+                          Click &quot;Require OTP Again&quot; to make a customer re-verify on their next login.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => refreshVerifiedUsers()}
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-brand-border text-[11px] font-bold flex items-center gap-1"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>Refresh</span>
+                      </button>
+                    </div>
+
+                    {(!verifiedUsers || verifiedUsers.length === 0) ? (
+                      <p className="text-xs text-slate-400 py-4 text-center bg-brand-surface/50 rounded-xl border border-brand-border/50">
+                        No verified customers recorded yet. Once a customer completes Mobile OTP login, they appear here.
+                      </p>
+                    ) : (
+                      <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                        {verifiedUsers.map((u) => (
+                          <div
+                            key={u.phone}
+                            className="p-2.5 bg-brand-surface border border-brand-border rounded-xl flex items-center justify-between gap-3 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono font-bold text-white">+91 {u.phone}</span>
+                                <span className={`text-[10px] font-bold uppercase px-1.5 py-0.2 rounded ${
+                                  u.role === 'admin'
+                                    ? 'bg-amber-500/20 text-amber-300'
+                                    : 'bg-emerald-500/15 text-emerald-300'
+                                }`}>
+                                  {u.role || 'customer'}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-400 truncate">
+                                {u.name || 'Customer'} • Last active {u.last_login ? new Date(u.last_login).toLocaleDateString('en-IN') : 'Recently'}
+                              </p>
+                            </div>
+
+                            {u.role !== 'admin' && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await revokeVerifiedUser(u.phone);
+                                    showSuccess(`+91 ${u.phone} will be asked for Mobile OTP on next login.`);
+                                  } catch (err) {
+                                    showError(err.message || 'Could not reset verification.');
+                                  }
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 text-[11px] font-bold flex-shrink-0 transition-colors"
+                              >
+                                Require OTP Again
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
                 </div>
