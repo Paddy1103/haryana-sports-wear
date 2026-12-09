@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CartProvider } from './context/CartContext';
+import { CartProvider, useCart } from './context/CartContext';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import ProductCatalog from './components/ProductCatalog';
@@ -15,7 +15,7 @@ import Footer from './components/Footer';
 function MainContent() {
   const [activeCategory, setActiveCategory] = useState('all');
   const [activeSection, setActiveSection] = useState('home');
-  const [isWishlistOpen, setIsWishlistOpen] = useState(false);
+  const { isWishlistOpen, setIsWishlistOpen } = useCart();
 
   const scrollToSection = (sectionId) => {
     const el = document.getElementById(sectionId);
@@ -38,7 +38,7 @@ function MainContent() {
   };
 
   return (
-    <div className="min-h-screen bg-brand-dark text-slate-100 flex flex-col pb-16 md:pb-0">
+    <div className="min-h-screen bg-transparent text-slate-100 flex flex-col pb-16 md:pb-0">
       {/* Top sticky Navbar */}
       <Navbar
         onNavigate={handleNavigate}

@@ -4,7 +4,7 @@ import { OFFICIAL_PHONE } from '../context/CartContext';
 
 export default function Hero({ onExploreCatalog }) {
   return (
-    <section className="relative overflow-hidden py-6 sm:py-8 border-b border-brand-border/40 bg-gradient-to-b from-brand-surface/50 to-brand-dark">
+    <section className="relative overflow-hidden py-6 sm:py-8 border-b border-amber-500/20 bg-gradient-to-b from-slate-900/45 via-slate-950/20 to-transparent">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6">
           <div className="space-y-2 text-center lg:text-left">

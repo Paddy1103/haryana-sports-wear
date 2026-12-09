@@ -8,10 +8,10 @@ import {
 import { useCart, OFFICIAL_PHONE } from '../context/CartContext';
 
 export default function Footer({ onNavigate }) {
-  const { setIsOrderTrackingOpen, setIsAuthModalOpen, user } = useCart();
+  const { setIsOrderTrackingOpen, openAuthModal, user, isAdmin, setIsAdminModalOpen } = useCart();
 
   return (
-    <footer className="bg-brand-dark border-t border-brand-border/60 text-slate-400 text-xs">
+    <footer className="bg-slate-950/75 border-t border-brand-border/60 text-slate-400 text-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           {/* Brand & Official Contact */}
@@ -107,7 +107,7 @@ export default function Footer({ onNavigate }) {
               </li>
               {!user?.isLoggedIn && (
                 <li>
-                  <button onClick={() => setIsAuthModalOpen(true)} className="hover:text-amber-400 transition-colors">
+                  <button onClick={() => openAuthModal('customer')} className="hover:text-amber-400 transition-colors">
                     Login via Mobile OTP
                   </button>
                 </li>
@@ -122,7 +122,17 @@ export default function Footer({ onNavigate }) {
 
         <div className="mt-8 pt-6 border-t border-brand-border/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
           <span>© {new Date().getFullYear()} Haryana Sports Wear. Halwara, Ludhiana, Punjab 141106.</span>
-          <span>Official Storefront</span>
+          <div className="flex items-center gap-3">
+            <span>Official Storefront</span>
+            <span>•</span>
+            <button
+              type="button"
+              onClick={() => (isAdmin ? setIsAdminModalOpen(true) : openAuthModal('admin'))}
+              className="text-slate-400 hover:text-amber-300 font-semibold transition-colors"
+            >
+              {isAdmin ? 'Admin Portal' : 'Store Admin'}
+            </button>
+          </div>
         </div>
       </div>
     </footer>

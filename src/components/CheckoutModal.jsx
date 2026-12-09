@@ -193,14 +193,16 @@ export default function CheckoutModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fadeIn">
-      
-      <div 
-        className="relative bg-brand-surface border border-brand-border rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl animate-scaleUp"
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 overscroll-contain"
+      onClick={handleClose}
+    >
+      <div
+        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-3xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-brand-border bg-brand-dark flex items-center justify-between">
+        <div className="flex-shrink-0 p-4 sm:p-5 border-b border-brand-border bg-brand-dark flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 font-black flex items-center justify-center text-sm shadow">
               {step === 'shipping' ? '1' : step === 'payment' ? '2' : '✓'}
@@ -225,6 +227,12 @@ export default function CheckoutModal() {
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Scrollable Body */}
+        <div
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y"
+          style={{ WebkitOverflowScrolling: 'touch' }}
+        >
 
         {/* STEP 1: SHIPPING FORM */}
         {step === 'shipping' && (
@@ -708,6 +716,7 @@ export default function CheckoutModal() {
 
           </div>
         )}
+        </div>
 
       </div>
 

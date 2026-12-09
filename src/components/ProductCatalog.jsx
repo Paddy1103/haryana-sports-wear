@@ -13,7 +13,9 @@ import {
   SlidersHorizontal,
   Shield,
   Plane,
-  Anchor
+  Anchor,
+  Search,
+  X
 } from 'lucide-react';
 import { CATEGORIES, SPORTS, PRODUCTS } from '../data/products';
 import ProductCard from './ProductCard';
@@ -33,7 +35,7 @@ const CATEGORY_ICONS = {
 };
 
 export default function ProductCatalog({ initialCategory = 'all' }) {
-  const { products } = useCart();
+  const { products, catalogSearch, setCatalogSearch } = useCart();
   const catalogProducts = products || PRODUCTS;
 
   const catalogMaxLimit = useMemo(() => {
@@ -61,7 +63,23 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
   }, [initialCategory]);
 
   const filteredProducts = useMemo(() => {
+    const q = (catalogSearch || '').trim().toLowerCase();
     return catalogProducts.filter(product => {
+      if (q) {
+        const haystack = [
+          product.name,
+          product.tagline,
+          product.sport,
+          product.category,
+          product.description,
+          ...(product.sizes || []),
+          ...(product.colors || []).map(c => c.name)
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
       // Category filter
       if (selectedCategory !== 'all' && product.category !== selectedCategory) {
         return false;
@@ -85,9 +103,10 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
       if (sortBy === 'rating') return b.rating - a.rating;
       return (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
     });
-  }, [catalogProducts, selectedCategory, selectedSport, selectedGender, maxPrice, sortBy]);
+  }, [catalogProducts, catalogSearch, selectedCategory, selectedSport, selectedGender, maxPrice, sortBy]);
 
   const resetFilters = () => {
+    setCatalogSearch('');
     setSelectedCategory('all');
     setSelectedSport('All Branches');
     setSelectedGender('All');
@@ -96,7 +115,7 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
     setMaxPrice(catalogMaxLimit);
   };
 
-  const isFiltered = selectedCategory !== 'all' || selectedSport !== 'All Branches' || selectedGender !== 'All' || maxPrice < catalogMaxLimit;
+  const isFiltered = Boolean(catalogSearch.trim()) || selectedCategory !== 'all' || selectedSport !== 'All Branches' || selectedGender !== 'All' || maxPrice < catalogMaxLimit;
 
   return (
     <section id="catalog-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 scroll-mt-32">
@@ -141,6 +160,30 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
               <option value="price-high" className="bg-brand-dark">Price: High to Low</option>
             </select>
           </div>
+        </div>
+      </div>
+
+      {/* Clear Product Search Bar (Always Visible on Mobile & Desktop) */}
+      <div className="mb-6">
+        <div className="relative flex items-center">
+          <Search className="w-4 h-4 sm:w-5 sm:h-5 absolute left-4 text-amber-400 pointer-events-none" />
+          <input
+            type="text"
+            value={catalogSearch}
+            onChange={(e) => setCatalogSearch(e.target.value)}
+            placeholder="Search products by name, Air Force, Army, Navy, tracksuit, size..."
+            className="w-full pl-11 sm:pl-12 pr-10 py-3 sm:py-3.5 bg-brand-surface/90 border border-brand-border hover:border-amber-500/40 focus:border-amber-400 rounded-2xl text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-400 shadow-lg transition-all"
+          />
+          {catalogSearch && (
+            <button
+              type="button"
+              onClick={() => setCatalogSearch('')}
+              className="absolute right-3 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              aria-label="Clear product search"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 

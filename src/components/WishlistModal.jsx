@@ -10,13 +10,16 @@ export default function WishlistModal({ isOpen, onClose }) {
   const wishlistedProducts = (products || []).filter(p => wishlist.includes(p.id));
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-fadeIn">
-      <div 
-        className="relative bg-brand-surface border border-brand-border rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl animate-scaleUp"
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 overscroll-contain"
+      onClick={onClose}
+    >
+      <div
+        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-brand-border bg-brand-dark flex items-center justify-between">
+        <div className="flex-shrink-0 p-4 sm:p-5 border-b border-brand-border bg-brand-dark flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Heart className="w-5 h-5 text-red-500 fill-red-500" />
             <h2 className="font-display text-lg font-bold text-white uppercase tracking-wider">
@@ -33,7 +36,10 @@ export default function WishlistModal({ isOpen, onClose }) {
         </div>
 
         {/* Content */}
-        <div className="p-5 max-h-[70vh] overflow-y-auto space-y-3">
+        <div
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-5 space-y-3"
+          style={{ WebkitOverflowScrolling: 'touch' }}
+        >
           {wishlistedProducts.length === 0 ? (
             <div className="py-12 text-center space-y-3">
               <Heart className="w-12 h-12 text-slate-600 mx-auto" />
@@ -97,7 +103,7 @@ export default function WishlistModal({ isOpen, onClose }) {
         </div>
 
         {wishlistedProducts.length > 0 && (
-          <div className="p-4 bg-brand-dark border-t border-brand-border text-right">
+          <div className="flex-shrink-0 p-4 bg-brand-dark border-t border-brand-border text-right">
             <button
               onClick={onClose}
               className="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-xl"

@@ -79,23 +79,40 @@ export default function ProductQuickViewModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-fadeIn">
-      
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 overscroll-contain"
+      onClick={() => setQuickViewProduct(null)}
+    >
       {/* Modal Card */}
-      <div 
-        className="relative bg-brand-surface border border-brand-border rounded-3xl max-w-4xl w-full overflow-hidden shadow-2xl animate-scaleUp"
+      <div
+        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-4xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Close Button */}
-        <button
-          onClick={() => setQuickViewProduct(null)}
-          className="absolute top-4 right-4 z-20 p-2 rounded-full bg-brand-dark/80 text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-          aria-label="Close modal"
-        >
-          <X className="w-5 h-5" />
-        </button>
+        {/* Fixed Header Bar for Easy Mobile Close */}
+        <div className="flex-shrink-0 px-5 py-3.5 border-b border-brand-border bg-brand-dark flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 block">
+              {quickViewProduct.sport}
+            </span>
+            <h3 className="font-display text-sm sm:text-base font-bold text-white uppercase truncate">
+              {quickViewProduct.name}
+            </h3>
+          </div>
+          <button
+            onClick={() => setQuickViewProduct(null)}
+            className="p-2 rounded-full bg-slate-800 text-slate-300 hover:text-white transition-colors flex-shrink-0"
+            aria-label="Close modal"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 p-6 sm:p-8">
+        {/* Scrollable Modal Body */}
+        <div
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y"
+          style={{ WebkitOverflowScrolling: 'touch' }}
+        >
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 p-5 sm:p-8">
           
           {/* Left Column: Media Gallery (Photos & Video) */}
           <div className="md:col-span-6 space-y-3">
@@ -413,6 +430,7 @@ export default function ProductQuickViewModal() {
 
           </div>
 
+        </div>
         </div>
 
       </div>

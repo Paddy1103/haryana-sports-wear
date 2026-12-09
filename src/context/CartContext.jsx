@@ -95,8 +95,14 @@ export function CartProvider({ children }) {
   });
 
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState('customer'); // 'customer' | 'admin'
   const [authCallback, setAuthCallback] = useState(null);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
+
+  const openAuthModal = useCallback((mode = 'customer') => {
+    setAuthMode(mode === 'admin' ? 'admin' : 'customer');
+    setIsAuthModalOpen(true);
+  }, []);
 
   // 3. Cart & Wishlist
   const [cart, setCart] = useState(() => {
@@ -132,8 +138,38 @@ export function CartProvider({ children }) {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isOrderTrackingOpen, setIsOrderTrackingOpen] = useState(false);
+  const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
+  const [catalogSearch, setCatalogSearch] = useState('');
   const [latestOrder, setLatestOrder] = useState(null);
+
+  // Lock background page scrolling whenever any modal or drawer is open on mobile/desktop
+  useEffect(() => {
+    const hasOpenModal =
+      isAuthModalOpen ||
+      isAdminModalOpen ||
+      isCartOpen ||
+      isCheckoutOpen ||
+      isOrderTrackingOpen ||
+      isWishlistOpen ||
+      Boolean(quickViewProduct);
+
+    if (hasOpenModal) {
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = prevOverflow;
+      };
+    }
+  }, [
+    isAuthModalOpen,
+    isAdminModalOpen,
+    isCartOpen,
+    isCheckoutOpen,
+    isOrderTrackingOpen,
+    isWishlistOpen,
+    quickViewProduct
+  ]);
   const [merchantUpiId, setMerchantUpiId] = useState(() => {
     try {
       return localStorage.getItem('hsw_merchant_upi_id') || '9416939441@upi';
@@ -856,6 +892,9 @@ export function CartProvider({ children }) {
         requireAuth,
         isAuthModalOpen,
         setIsAuthModalOpen,
+        authMode,
+        setAuthMode,
+        openAuthModal,
         isAdmin: user.role === 'admin',
         isAdminModalOpen,
         setIsAdminModalOpen,
@@ -888,8 +927,12 @@ export function CartProvider({ children }) {
         setIsCheckoutOpen,
         isOrderTrackingOpen,
         setIsOrderTrackingOpen,
+        isWishlistOpen,
+        setIsWishlistOpen,
         quickViewProduct,
         setQuickViewProduct,
+        catalogSearch,
+        setCatalogSearch,
 
         // Store Payment & OTP Settings
         merchantUpiId,

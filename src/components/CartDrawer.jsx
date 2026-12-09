@@ -62,12 +62,12 @@ export default function CartDrawer() {
     <div className="fixed inset-0 z-50 overflow-hidden animate-fadeIn">
       {/* Backdrop */}
       <div 
-        className="absolute inset-0 bg-black/75 backdrop-blur-sm transition-opacity"
+        className="absolute inset-0 bg-slate-950/85 transition-opacity"
         onClick={() => setIsCartOpen(false)}
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-brand-surface border-l border-brand-border flex flex-col shadow-2xl animate-slideLeft">
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
+        <div className="w-screen max-w-md bg-brand-surface border-l border-brand-border flex flex-col h-[100dvh] shadow-2xl">
           
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-brand-border flex items-center justify-between bg-brand-dark/60">
@@ -117,7 +117,10 @@ export default function CartDrawer() {
           </div>
 
           {/* Cart Item List */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+          <div
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4"
+            style={{ WebkitOverflowScrolling: 'touch' }}
+          >
             {cart.length === 0 ? (
               <div className="py-20 text-center space-y-3">
                 <ShoppingBag className="w-12 h-12 text-slate-600 mx-auto" />

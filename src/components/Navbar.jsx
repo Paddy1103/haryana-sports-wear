@@ -34,9 +34,10 @@ export default function Navbar({ onNavigate, activeSection }) {
     products, 
     user, 
     logout, 
-    setIsAuthModalOpen, 
+    openAuthModal,
     isAdmin, 
-    setIsAdminModalOpen 
+    setIsAdminModalOpen,
+    setCatalogSearch
   } = useCart();
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -107,24 +108,24 @@ export default function Navbar({ onNavigate, activeSection }) {
       </div>
 
       {/* 2. MAIN STICKY NAVBAR */}
-      <header className="sticky top-0 z-40 w-full bg-brand-dark/95 backdrop-blur-md border-b border-brand-border/60 transition-all">
+      <header className="sticky top-0 z-40 w-full bg-[#070b14]/95 border-b border-amber-500/20 transition-all">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 sm:h-[72px] gap-2 sm:gap-4">
             
             {/* Logo Area */}
             <div 
               onClick={() => onNavigate('home')} 
-              className="flex items-center gap-2 sm:gap-3 cursor-pointer group flex-shrink-0 select-none py-1"
+              className="flex items-center gap-1.5 sm:gap-3 cursor-pointer group flex-shrink-0 select-none py-1"
             >
               <div className="relative w-8 h-8 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-amber-400/80 shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform duration-300 flex-shrink-0 bg-slate-900">
                 <img src="/logo.jpg" alt="Haryana Sports Wear Logo" className="w-full h-full object-cover" />
               </div>
               <div className="flex flex-col">
                 <div className="flex items-center gap-1">
-                  <span className="font-display text-sm sm:text-xl md:text-2xl font-bold tracking-tight text-white uppercase group-hover:text-brand-gold transition-colors whitespace-nowrap">
+                  <span className="font-display text-xs sm:text-xl md:text-2xl font-bold tracking-tight text-white uppercase group-hover:text-brand-gold transition-colors whitespace-nowrap">
                     HARYANA
                   </span>
-                  <span className="font-display text-sm sm:text-xl md:text-2xl font-bold tracking-tight text-amber-400 uppercase whitespace-nowrap">
+                  <span className="font-display text-xs sm:text-xl md:text-2xl font-bold tracking-tight text-amber-400 uppercase whitespace-nowrap">
                     SPORTS WEAR
                   </span>
                 </div>
@@ -149,15 +150,25 @@ export default function Navbar({ onNavigate, activeSection }) {
                     value={searchQuery}
                     onChange={(e) => {
                       setSearchQuery(e.target.value);
+                      setCatalogSearch(e.target.value);
                       setIsSearchOpen(true);
                     }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        setIsSearchOpen(false);
+                        onNavigate('catalog');
+                      }
+                    }}
                     onFocus={() => setIsSearchOpen(true)}
-                    placeholder="Search IAF jacket, PT kit..."
+                    placeholder="Search products..."
                     className="w-full pl-8 sm:pl-9 pr-3 py-1.5 sm:py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold transition-all"
                   />
                   {searchQuery && (
                     <button 
-                      onClick={() => setSearchQuery('')}
+                      onClick={() => {
+                        setSearchQuery('');
+                        setCatalogSearch('');
+                      }}
                       className="absolute right-2.5 text-slate-400 hover:text-white text-xs"
                     >
                       ✕
@@ -232,15 +243,15 @@ export default function Navbar({ onNavigate, activeSection }) {
                 </button>
               )}
 
-              {/* User Login / Profile (Tablet & Desktop) */}
-              <div className="hidden sm:block">
+              {/* User Login / Profile (Visible Clearly on Mobile, Tablet & Desktop) */}
+              <div>
                 {user?.isLoggedIn ? (
                   <div className="relative group">
                     <button
                       onClick={() => {
                         if (isAdmin) setIsAdminModalOpen(true);
                       }}
-                      className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-bold text-white bg-slate-800 hover:bg-slate-700 rounded-xl border border-brand-border transition-all"
+                      className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 text-xs font-bold text-white bg-slate-800 hover:bg-slate-700 rounded-xl border border-brand-border transition-all"
                     >
                       <User className="w-3.5 h-3.5 text-amber-400" />
                       <span className="hidden xl:inline max-w-[80px] truncate">{user.name}</span>
@@ -248,7 +259,7 @@ export default function Navbar({ onNavigate, activeSection }) {
                         {isAdmin ? 'Admin' : 'User'}
                       </span>
                     </button>
-                    <div className="absolute right-0 top-full mt-1 w-44 bg-brand-surface border border-brand-border rounded-xl shadow-2xl overflow-hidden hidden group-hover:block z-50 animate-fadeIn">
+                    <div className="absolute right-0 top-full mt-1 w-44 bg-[#0f172a] border border-brand-border rounded-xl shadow-2xl overflow-hidden hidden group-hover:block z-50">
                       <div className="p-2.5 border-b border-brand-border/60 text-xs">
                         <p className="font-bold text-white truncate">{user.name}</p>
                         <p className="text-[11px] text-amber-400 font-mono">+91 {user.phone}</p>
@@ -280,11 +291,11 @@ export default function Navbar({ onNavigate, activeSection }) {
                   </div>
                 ) : (
                   <button
-                    onClick={() => setIsAuthModalOpen(true)}
-                    className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-bold text-amber-300 hover:text-white bg-slate-800/80 hover:bg-slate-800 rounded-xl border border-amber-500/30 transition-all shadow-sm"
-                    title="Customer or Admin Login using Mobile Number"
+                    onClick={() => openAuthModal('customer')}
+                    className="flex items-center gap-1 px-2 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition-all shadow-md"
+                    title="Login using Mobile OTP"
                   >
-                    <LogIn className="w-3.5 h-3.5 text-brand-gold" />
+                    <LogIn className="w-3.5 h-3.5" />
                     <span>Login</span>
                   </button>
                 )}
@@ -577,11 +588,11 @@ export default function Navbar({ onNavigate, activeSection }) {
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   <button
-                    onClick={() => { setIsAuthModalOpen(true); setIsMobileMenuOpen(false); }}
-                    className="py-2.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5"
+                    onClick={() => { openAuthModal('customer'); setIsMobileMenuOpen(false); }}
+                    className="py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5"
                   >
-                    <LogIn className="w-4 h-4 text-amber-400" />
-                    <span>Login (OTP)</span>
+                    <LogIn className="w-4 h-4" />
+                    <span>Login</span>
                   </button>
                   <button
                     onClick={() => { setIsOrderTrackingOpen(true); setIsMobileMenuOpen(false); }}

@@ -56,13 +56,16 @@ export default function OrderTrackingModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-fadeIn">
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 overscroll-contain"
+      onClick={() => setIsOrderTrackingOpen(false)}
+    >
       <div
-        className="relative bg-brand-surface border border-brand-border rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-scaleUp"
+        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-brand-border bg-brand-dark flex items-center justify-between">
+        <div className="flex-shrink-0 p-4 sm:p-5 border-b border-brand-border bg-brand-dark flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-brand-gold flex items-center justify-center">
               <Truck className="w-5 h-5" />
@@ -87,7 +90,7 @@ export default function OrderTrackingModal() {
         </div>
 
         {/* Lookup Form */}
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 border-b border-brand-border bg-brand-dark/50 space-y-3">
+        <form onSubmit={handleSubmit} className="flex-shrink-0 p-4 sm:p-5 border-b border-brand-border bg-brand-dark/50 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <input
               type="tel"
@@ -124,7 +127,10 @@ export default function OrderTrackingModal() {
         </form>
 
         {/* Results */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <div
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4"
+          style={{ WebkitOverflowScrolling: 'touch' }}
+        >
           {!hasSearched ? (
             <div className="py-12 text-center space-y-2">
               <Package className="w-10 h-10 text-slate-500 mx-auto" />
