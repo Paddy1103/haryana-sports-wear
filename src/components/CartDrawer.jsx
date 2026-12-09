@@ -35,7 +35,9 @@ export default function CartDrawer() {
     totalSavings,
     setIsCheckoutOpen,
     requireAuth,
-    products
+    products,
+    couponsEnabled,
+    activeCoupons
   } = useCart();
 
   const [couponInput, setCouponInput] = useState('');
@@ -229,7 +231,8 @@ export default function CartDrawer() {
           {cart.length > 0 && (
             <div className="p-5 bg-brand-dark border-t border-brand-border space-y-4">
               
-              {/* Coupon Section */}
+              {/* Coupon Section (Shown only when Admin enables Coupons & active coupons exist) */}
+              {couponsEnabled && (activeCoupons.length > 0 || appliedCoupon) && (
               <div>
                 {appliedCoupon ? (
                   <div className="flex items-center justify-between p-2.5 bg-emerald-950/40 border border-emerald-500/40 rounded-xl text-xs text-emerald-300">
@@ -254,7 +257,7 @@ export default function CartDrawer() {
                         type="text"
                         value={couponInput}
                         onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                        placeholder="Coupon: DHAKAD15"
+                        placeholder={`Coupon: ${activeCoupons[0]?.code || 'Enter code'}`}
                         className="flex-1 px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white uppercase focus:outline-none focus:border-brand-gold"
                       />
                       <button
@@ -268,22 +271,26 @@ export default function CartDrawer() {
                       <p className="text-[11px] text-red-400 mt-1 font-medium">{couponError}</p>
                     )}
 
-                    {/* Quick Suggestions */}
-                    <div className="flex items-center gap-1.5 mt-2 flex-wrap text-[10px]">
-                      <span className="text-slate-400">Try:</span>
-                      {['DHAKAD15', 'AKHADA', 'GOLDMEDAL'].map(cp => (
-                        <button
-                          key={cp}
-                          onClick={() => handleApplyCoupon(cp)}
-                          className="px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 font-bold hover:bg-amber-500/20"
-                        >
-                          {cp}
-                        </button>
-                      ))}
-                    </div>
+                    {/* Active Store Coupon Suggestions */}
+                    {activeCoupons.length > 0 && (
+                      <div className="flex items-center gap-1.5 mt-2 flex-wrap text-[10px]">
+                        <span className="text-slate-400">Available:</span>
+                        {activeCoupons.map(cp => (
+                          <button
+                            key={cp.code}
+                            onClick={() => handleApplyCoupon(cp.code)}
+                            title={cp.description}
+                            className="px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 font-bold hover:bg-amber-500/20"
+                          >
+                            {cp.code}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
+              )}
 
               {/* Price Calculation Breakdown */}
               <div className="space-y-1.5 text-xs text-slate-300 pt-2 border-t border-brand-border/60">

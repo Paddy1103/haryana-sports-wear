@@ -50,21 +50,22 @@ export default function CheckoutModal() {
 
   const [step, setStep] = useState('shipping'); // 'shipping', 'payment', 'success'
   const [formData, setFormData] = useState({
-    name: user?.name || '',
+    name: user?.name && user.name !== 'Customer' && user.name !== 'Store Admin' ? user.name : '',
     phone: user?.phone ? `+91 ${user.phone}` : '',
     email: '',
     address: '',
-    pincode: '141106',
-    city: 'Halwara, Ludhiana',
-    state: 'Punjab'
+    pincode: '',
+    city: '',
+    state: ''
   });
 
   useEffect(() => {
     if (user && user.isLoggedIn) {
+      const validName = user.name && user.name !== 'Customer' && user.name !== 'Store Admin' ? user.name : '';
       setFormData(prev => ({
         ...prev,
-        phone: user.phone ? `+91 ${user.phone}` : prev.phone,
-        name: user.name || prev.name
+        phone: prev.phone || (user.phone ? `+91 ${user.phone}` : ''),
+        name: prev.name || validName
       }));
     }
   }, [user]);
@@ -186,6 +187,13 @@ export default function CheckoutModal() {
   const handleClose = () => {
     setIsCheckoutOpen(false);
     setStep('shipping');
+    setFormData(prev => ({
+      ...prev,
+      address: '',
+      pincode: '',
+      city: '',
+      state: ''
+    }));
     setUtrNumber('');
     setPayerUpiId('');
     setPaymentError('');
@@ -310,6 +318,7 @@ export default function CheckoutModal() {
                   maxLength={6}
                   value={formData.pincode}
                   onChange={(e) => handlePincodeChange(e.target.value)}
+                  placeholder="Enter 6-digit PIN code"
                   className="w-full px-3 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-sm text-white font-mono focus:outline-none focus:border-brand-gold"
                 />
                 {MILITARY_PINCODES[formData.pincode] && (
@@ -326,6 +335,19 @@ export default function CheckoutModal() {
                   required
                   value={formData.city}
                   onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                  placeholder="Enter your city / town"
+                  className="w-full px-3 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-brand-gold"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="text-xs font-bold text-slate-300 block mb-1">State *</label>
+                <input
+                  type="text"
+                  required
+                  value={formData.state}
+                  onChange={(e) => setFormData({ ...formData, state: e.target.value })}
+                  placeholder="Enter your state"
                   className="w-full px-3 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-brand-gold"
                 />
               </div>

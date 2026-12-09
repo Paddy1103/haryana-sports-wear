@@ -7,6 +7,37 @@ import {
 const DEFAULT_UPI_ID = process.env.MERCHANT_UPI_ID || '9416939441@upi';
 const DEFAULT_MERCHANT_NAME = 'Haryana Sports Wear';
 const DEFAULT_PHONE_EMAIL_CLIENT_ID = process.env.PHONE_EMAIL_CLIENT_ID || '14394453035108648747';
+const DEFAULT_COUPONS = [
+  { code: 'DEFENCE15', type: 'percent', value: 15, description: '15% Off - Armed Forces Special', active: true },
+  { code: 'HALWARA', type: 'percent', value: 20, description: '20% Off - Halwara Air Base Inaugural', active: true },
+  { code: 'SOLDIER', type: 'flat', value: 200, description: '₹200 Off for Service Personnel', active: true }
+];
+
+function sanitizeCouponsList(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const seen = new Set();
+  const clean = [];
+  for (const item of rawList) {
+    const code = String(item?.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (!code || code.length < 2 || code.length > 24 || seen.has(code)) continue;
+    seen.add(code);
+    const type = item?.type === 'flat' ? 'flat' : 'percent';
+    let value = Number(item?.value) || 0;
+    if (value <= 0) continue;
+    if (type === 'percent') value = Math.min(90, Math.round(value));
+    else value = Math.round(value);
+    const description = String(item?.description || '').trim() ||
+      (type === 'percent' ? `${value}% Off` : `₹${value} Off`);
+    clean.push({
+      code,
+      type,
+      value,
+      description,
+      active: item?.active !== false
+    });
+  }
+  return clean;
+}
 
 export default async function handler(req, res) {
   const supabase = getSupabaseAdmin();
@@ -15,13 +46,15 @@ export default async function handler(req, res) {
     let merchantUpiId = DEFAULT_UPI_ID;
     let merchantName = DEFAULT_MERCHANT_NAME;
     let phoneEmailClientId = DEFAULT_PHONE_EMAIL_CLIENT_ID;
+    let couponsEnabled = true;
+    let coupons = DEFAULT_COUPONS;
 
     if (supabase) {
       try {
         const { data } = await supabase
           .from('store_settings')
           .select('key, value')
-          .in('key', ['merchant_upi_id', 'merchant_name', 'phone_email_client_id']);
+          .in('key', ['merchant_upi_id', 'merchant_name', 'phone_email_client_id', 'coupons_enabled', 'coupons_list']);
 
         if (Array.isArray(data)) {
           for (const row of data) {
@@ -29,6 +62,17 @@ export default async function handler(req, res) {
             if (row.key === 'merchant_name' && row.value) merchantName = row.value;
             if (row.key === 'phone_email_client_id' && row.value !== undefined) {
               phoneEmailClientId = row.value;
+            }
+            if (row.key === 'coupons_enabled' && row.value !== undefined) {
+              couponsEnabled = row.value !== 'false';
+            }
+            if (row.key === 'coupons_list' && row.value) {
+              try {
+                const parsed = JSON.parse(row.value);
+                if (Array.isArray(parsed)) coupons = sanitizeCouponsList(parsed);
+              } catch {
+                // keep default coupons if JSON invalid
+              }
             }
           }
         }
@@ -41,7 +85,9 @@ export default async function handler(req, res) {
       configured: Boolean(supabase),
       merchantUpiId,
       merchantName,
-      phoneEmailClientId
+      phoneEmailClientId,
+      couponsEnabled,
+      coupons
     });
   }
 
@@ -79,6 +125,24 @@ export default async function handler(req, res) {
         rows.push({ key: 'phone_email_client_id', value: phoneEmailClientId, updated_at: now });
       }
 
+      if (body.couponsEnabled !== undefined) {
+        rows.push({
+          key: 'coupons_enabled',
+          value: body.couponsEnabled ? 'true' : 'false',
+          updated_at: now
+        });
+      }
+
+      let sanitizedCoupons;
+      if (body.coupons !== undefined) {
+        sanitizedCoupons = sanitizeCouponsList(body.coupons);
+        rows.push({
+          key: 'coupons_list',
+          value: JSON.stringify(sanitizedCoupons),
+          updated_at: now
+        });
+      }
+
       if (rows.length === 0) {
         return res.status(400).json({ error: 'No settings provided to update.' });
       }
@@ -93,7 +157,9 @@ export default async function handler(req, res) {
         ok: true,
         merchantUpiId: body.merchantUpiId,
         merchantName: body.merchantName,
-        phoneEmailClientId: body.phoneEmailClientId
+        phoneEmailClientId: body.phoneEmailClientId,
+        couponsEnabled: body.couponsEnabled,
+        coupons: sanitizedCoupons
       });
     } catch (err) {
       console.error('[/api/settings] error:', err);

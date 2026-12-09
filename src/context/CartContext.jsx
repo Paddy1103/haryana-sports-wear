@@ -6,11 +6,11 @@ const CartContext = createContext();
 export const OFFICIAL_PHONE = '9416939441';
 export const OFFICIAL_EMAIL = 'hrsportswear23@gmail.com';
 
-const COUPONS = {
-  'DEFENCE15': { discountPercent: 15, description: '15% Off - Armed Forces Special' },
-  'HALWARA': { discountPercent: 20, description: '20% Off - Halwara Air Base Inaugural' },
-  'SOLDIER': { flatDiscount: 200, description: '₹200 Off for Service Personnel' }
-};
+export const DEFAULT_COUPONS = [
+  { code: 'DEFENCE15', type: 'percent', value: 15, description: '15% Off - Armed Forces Special', active: true },
+  { code: 'HALWARA', type: 'percent', value: 20, description: '20% Off - Halwara Air Base Inaugural', active: true },
+  { code: 'SOLDIER', type: 'flat', value: 200, description: '₹200 Off for Service Personnel', active: true }
+];
 
 function normalizeProductPayload(productData, existingProduct = null) {
   const price = Number(productData.price) || 0;
@@ -185,6 +185,23 @@ export function CartProvider({ children }) {
       return '14394453035108648747';
     }
   });
+  const [couponsEnabled, setCouponsEnabled] = useState(() => {
+    try {
+      return localStorage.getItem('hsw_coupons_enabled') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [coupons, setCoupons] = useState(() => {
+    try {
+      const saved = localStorage.getItem('hsw_coupons');
+      return saved ? JSON.parse(saved) : DEFAULT_COUPONS;
+    } catch {
+      return DEFAULT_COUPONS;
+    }
+  });
+
+  const activeCoupons = couponsEnabled ? coupons.filter(c => c.active !== false) : [];
 
   const refreshSettings = useCallback(async () => {
     try {
@@ -201,10 +218,51 @@ export function CartProvider({ children }) {
         setPhoneEmailClientId(data.phoneEmailClientId);
         try { localStorage.setItem('hsw_phone_email_client_id', data.phoneEmailClientId); } catch {}
       }
+      if (data.couponsEnabled !== undefined) {
+        const nextEnabled = Boolean(data.couponsEnabled);
+        setCouponsEnabled(nextEnabled);
+        try { localStorage.setItem('hsw_coupons_enabled', String(nextEnabled)); } catch {}
+      }
+      if (Array.isArray(data.coupons)) {
+        setCoupons(data.coupons);
+        try { localStorage.setItem('hsw_coupons', JSON.stringify(data.coupons)); } catch {}
+      }
     } catch {
       // ignore local fallback
     }
   }, []);
+
+  const updateCouponSettings = async (nextEnabled, nextCoupons = coupons) => {
+    const cleanEnabled = Boolean(nextEnabled);
+    const cleanCoupons = Array.isArray(nextCoupons) ? nextCoupons : [];
+
+    if (storageMode === 'supabase') {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': user.adminPin || ''
+        },
+        body: JSON.stringify({
+          couponsEnabled: cleanEnabled,
+          coupons: cleanCoupons
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save coupon settings');
+    }
+
+    setCouponsEnabled(cleanEnabled);
+    setCoupons(cleanCoupons);
+    if (!cleanEnabled) {
+      setAppliedCoupon(null);
+      setCouponError('');
+    }
+    try {
+      localStorage.setItem('hsw_coupons_enabled', String(cleanEnabled));
+      localStorage.setItem('hsw_coupons', JSON.stringify(cleanCoupons));
+    } catch {}
+  };
 
   const updateStoreSettings = async (
     newUpiId,
@@ -659,20 +717,39 @@ export function CartProvider({ children }) {
 
   const isWishlisted = (productId) => wishlist.includes(productId);
 
+  // Keep applied coupon valid against Admin coupon settings
+  useEffect(() => {
+    if (!appliedCoupon) return;
+    const match = activeCoupons.find(c => c.code === appliedCoupon.code);
+    if (!match) {
+      setAppliedCoupon(null);
+    }
+  }, [couponsEnabled, coupons, appliedCoupon, activeCoupons]);
+
   // Coupons
   const applyCoupon = (code) => {
+    if (!couponsEnabled) {
+      setCouponError('Coupons are currently disabled by store.');
+      return false;
+    }
     const trimmed = (code || '').trim().toUpperCase();
     if (!trimmed) {
       setCouponError('Please enter a coupon code');
       return false;
     }
-    const found = COUPONS[trimmed];
+    const found = activeCoupons.find(c => c.code === trimmed);
     if (found) {
-      setAppliedCoupon({ code: trimmed, ...found });
+      setAppliedCoupon({
+        code: found.code,
+        description: found.description,
+        discountPercent: found.type === 'percent' ? Number(found.value) : undefined,
+        flatDiscount: found.type === 'flat' ? Number(found.value) : undefined
+      });
       setCouponError('');
       return true;
     } else {
-      setCouponError('Invalid coupon. Try DEFENCE15 or HALWARA');
+      const suggestions = activeCoupons.slice(0, 2).map(c => c.code).join(' or ');
+      setCouponError(suggestions ? `Invalid coupon. Try ${suggestions}` : 'Invalid or expired coupon code.');
       return false;
     }
   };
@@ -934,11 +1011,15 @@ export function CartProvider({ children }) {
         catalogSearch,
         setCatalogSearch,
 
-        // Store Payment & OTP Settings
+        // Store Payment, OTP & Coupon Settings
         merchantUpiId,
         merchantName,
         phoneEmailClientId,
         updateStoreSettings,
+        couponsEnabled,
+        coupons,
+        activeCoupons,
+        updateCouponSettings,
 
         // Orders
         orders,

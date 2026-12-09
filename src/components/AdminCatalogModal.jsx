@@ -30,7 +30,10 @@ import {
   Copy,
   CheckCircle2,
   IndianRupee,
-  Settings
+  Settings,
+  Tag,
+  ToggleLeft,
+  ToggleRight
 } from 'lucide-react';
 import { useCart, OFFICIAL_PHONE } from '../context/CartContext';
 
@@ -73,7 +76,10 @@ export default function AdminCatalogModal() {
     merchantUpiId,
     merchantName,
     phoneEmailClientId,
-    updateStoreSettings
+    updateStoreSettings,
+    couponsEnabled,
+    coupons,
+    updateCouponSettings
   } = useCart();
 
   const [activeTab, setActiveTab] = useState('catalog'); // 'catalog', 'orders', 'settings', 'form'
@@ -93,6 +99,11 @@ export default function AdminCatalogModal() {
   const [merchantNameInput, setMerchantNameInput] = useState(merchantName || 'Haryana Sports Wear');
   const [phoneEmailInput, setPhoneEmailInput] = useState(phoneEmailClientId ?? '14394453035108648747');
   const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [newCouponCode, setNewCouponCode] = useState('');
+  const [newCouponType, setNewCouponType] = useState('percent');
+  const [newCouponValue, setNewCouponValue] = useState('15');
+  const [newCouponDesc, setNewCouponDesc] = useState('');
+  const [isSavingCoupons, setIsSavingCoupons] = useState(false);
 
   const imageFileInputRef = useRef(null);
   const videoFileInputRef = useRef(null);
@@ -403,6 +414,20 @@ export default function AdminCatalogModal() {
             >
               <ShoppingBag className="w-4 h-4" />
               <span>Orders & Payments ({orders.length})</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('coupons')}
+              className={`py-3 px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+                activeTab === 'coupons'
+                  ? 'border-amber-400 text-amber-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Tag className="w-4 h-4" />
+              <span>
+                Coupons ({couponsEnabled ? `${(coupons || []).filter(c => c.active !== false).length} ON` : 'OFF'})
+              </span>
             </button>
 
             <button
@@ -949,6 +974,269 @@ export default function AdminCatalogModal() {
               </div>
             );
           })()}
+
+          {/* TAB 2A: COUPONS & DISCOUNT MANAGEMENT */}
+          {activeTab === 'coupons' && (
+            <div className="max-w-3xl mx-auto space-y-5">
+              {/* Master Enable / Disable Card */}
+              <div className={`p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                couponsEnabled
+                  ? 'bg-emerald-500/10 border-emerald-500/40'
+                  : 'bg-brand-dark/90 border-brand-border'
+              }`}>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Tag className={`w-5 h-5 ${couponsEnabled ? 'text-emerald-400' : 'text-slate-400'}`} />
+                    <h3 className="font-display font-bold text-base text-white uppercase">
+                      Customer Coupon Option: {couponsEnabled ? 'Enabled (ON)' : 'Disabled (OFF)'}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {couponsEnabled
+                      ? 'Customers can view active coupon codes and apply discounts inside their Kit Bag before UPI payment.'
+                      : 'Coupon box is completely hidden from customers in the Kit Bag. Turn ON anytime to offer discounts.'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isSavingCoupons}
+                  onClick={async () => {
+                    setIsSavingCoupons(true);
+                    setErrorMessage('');
+                    try {
+                      const next = !couponsEnabled;
+                      await updateCouponSettings(next, coupons);
+                      showSuccess(next ? 'Coupons enabled for customers!' : 'Coupons disabled — hidden from customer cart.');
+                    } catch (err) {
+                      showError(err.message || 'Could not update coupon setting.');
+                    } finally {
+                      setIsSavingCoupons(false);
+                    }
+                  }}
+                  className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 flex-shrink-0 shadow-md transition-all disabled:opacity-50 ${
+                    couponsEnabled
+                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                      : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                  }`}
+                >
+                  {couponsEnabled ? <ToggleRight className="w-5 h-5" /> : <ToggleLeft className="w-5 h-5" />}
+                  <span>{couponsEnabled ? 'Turn Coupons OFF' : 'Turn Coupons ON'}</span>
+                </button>
+              </div>
+
+              {/* Add New Coupon Form */}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const cleanCode = newCouponCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+                  const cleanVal = Number(newCouponValue) || 0;
+                  if (cleanCode.length < 2) {
+                    showError('Coupon code must be at least 2 letters/numbers (e.g. ARMY10).');
+                    return;
+                  }
+                  if (cleanVal <= 0) {
+                    showError('Please enter a valid discount value greater than 0.');
+                    return;
+                  }
+                  if ((coupons || []).some(c => c.code === cleanCode)) {
+                    showError(`Coupon "${cleanCode}" already exists.`);
+                    return;
+                  }
+
+                  const clampedVal = newCouponType === 'percent' ? Math.min(90, Math.round(cleanVal)) : Math.round(cleanVal);
+                  const newItem = {
+                    code: cleanCode,
+                    type: newCouponType,
+                    value: clampedVal,
+                    description: newCouponDesc.trim() || (newCouponType === 'percent' ? `${clampedVal}% Off` : `₹${clampedVal} Off`),
+                    active: true
+                  };
+
+                  const nextList = [newItem, ...(coupons || [])];
+                  setIsSavingCoupons(true);
+                  setErrorMessage('');
+                  try {
+                    await updateCouponSettings(true, nextList);
+                    setNewCouponCode('');
+                    setNewCouponDesc('');
+                    setNewCouponValue('15');
+                    showSuccess(`Added coupon "${cleanCode}" and enabled customer coupons!`);
+                  } catch (err) {
+                    showError(err.message || 'Could not add coupon.');
+                  } finally {
+                    setIsSavingCoupons(false);
+                  }
+                }}
+                className="bg-brand-dark/90 p-5 rounded-2xl border border-brand-border space-y-4"
+              >
+                <h4 className="font-display font-bold text-sm text-amber-400 uppercase tracking-wide flex items-center gap-2">
+                  <Plus className="w-4 h-4" />
+                  <span>Add New Coupon Code</span>
+                </h4>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Code *</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={24}
+                      value={newCouponCode}
+                      onChange={(e) => setNewCouponCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
+                      placeholder="e.g. ARMY10"
+                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs font-mono font-bold text-amber-300 uppercase focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Discount Type</label>
+                    <select
+                      value={newCouponType}
+                      onChange={(e) => setNewCouponType(e.target.value)}
+                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                    >
+                      <option value="percent">% Percentage Off</option>
+                      <option value="flat">₹ Flat Amount Off</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                      {newCouponType === 'percent' ? 'Percent (1-90%)' : 'Amount (₹)'}
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max={newCouponType === 'percent' ? 90 : 10000}
+                      required
+                      value={newCouponValue}
+                      onChange={(e) => setNewCouponValue(e.target.value)}
+                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs font-mono font-bold text-emerald-400 focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Label (Optional)</label>
+                    <input
+                      type="text"
+                      value={newCouponDesc}
+                      onChange={(e) => setNewCouponDesc(e.target.value)}
+                      placeholder="e.g. Festive Special"
+                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={isSavingCoupons}
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-yellow-400 hover:to-amber-300 text-slate-950 font-display font-extrabold uppercase tracking-wider text-xs flex items-center gap-1.5 shadow-md disabled:opacity-50"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{isSavingCoupons ? 'Saving...' : 'Add Coupon'}</span>
+                  </button>
+                </div>
+              </form>
+
+              {/* Saved Coupons List */}
+              <div className="bg-brand-dark/90 p-5 rounded-2xl border border-brand-border space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-display font-bold text-sm text-white uppercase">
+                    Store Coupons ({(coupons || []).length})
+                  </h4>
+                  <span className="text-[11px] text-slate-400">
+                    Active coupons appear as quick-apply chips in Cart
+                  </span>
+                </div>
+
+                {(!coupons || coupons.length === 0) ? (
+                  <p className="text-xs text-slate-400 py-6 text-center">
+                    No coupons created yet. Add one above or keep coupons disabled.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {coupons.map(cp => {
+                      const isActive = cp.active !== false;
+                      return (
+                        <div
+                          key={cp.code}
+                          className="p-3 bg-brand-surface border border-brand-border rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        >
+                          <div className="space-y-0.5 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="px-2.5 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono font-extrabold text-xs">
+                                {cp.code}
+                              </span>
+                              <span className="text-xs font-bold text-emerald-400">
+                                {cp.type === 'flat' ? `₹${cp.value} OFF` : `${cp.value}% OFF`}
+                              </span>
+                              <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${
+                                isActive
+                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                  : 'bg-slate-800 text-slate-400 border-slate-700'
+                              }`}>
+                                {isActive ? 'Active' : 'Paused'}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-300 truncate">{cp.description}</p>
+                          </div>
+
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <button
+                              type="button"
+                              disabled={isSavingCoupons}
+                              onClick={async () => {
+                                const nextList = coupons.map(item =>
+                                  item.code === cp.code ? { ...item, active: !isActive } : item
+                                );
+                                setIsSavingCoupons(true);
+                                setErrorMessage('');
+                                try {
+                                  await updateCouponSettings(couponsEnabled, nextList);
+                                  showSuccess(`${cp.code} ${isActive ? 'paused' : 'activated'}.`);
+                                } catch (err) {
+                                  showError(err.message || 'Could not update coupon.');
+                                } finally {
+                                  setIsSavingCoupons(false);
+                                }
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-brand-border text-xs font-bold text-slate-200 transition-colors disabled:opacity-50"
+                            >
+                              {isActive ? 'Pause' : 'Activate'}
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={isSavingCoupons}
+                              onClick={async () => {
+                                const nextList = coupons.filter(item => item.code !== cp.code);
+                                setIsSavingCoupons(true);
+                                setErrorMessage('');
+                                try {
+                                  await updateCouponSettings(couponsEnabled, nextList);
+                                  showSuccess(`Deleted coupon "${cp.code}".`);
+                                } catch (err) {
+                                  showError(err.message || 'Could not delete coupon.');
+                                } finally {
+                                  setIsSavingCoupons(false);
+                                }
+                              }}
+                              className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 transition-colors disabled:opacity-50"
+                              title="Delete Coupon"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* TAB 2B: STORE UPI & MOBILE OTP SETTINGS */}
           {activeTab === 'settings' && (
