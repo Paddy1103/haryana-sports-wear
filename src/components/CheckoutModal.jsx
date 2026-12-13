@@ -18,7 +18,8 @@ import {
   AlertCircle,
   Loader2,
   RefreshCw,
-  ChevronDown
+  ChevronDown,
+  Download
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
@@ -85,6 +86,7 @@ export default function CheckoutModal() {
   const [payerUpiId, setPayerUpiId] = useState('');
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
+  const [copiedAmount, setCopiedAmount] = useState(false);
   const [paymentError, setPaymentError] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [orderReceipt, setOrderReceipt] = useState(null);
@@ -122,8 +124,8 @@ export default function CheckoutModal() {
     if (!isCheckoutOpen || step !== 'payment') return;
     let cancelled = false;
     QRCode.toDataURL(upiIntentUrl, {
-      width: 220,
-      margin: 2,
+      width: 320,
+      margin: 3,
       color: { dark: '#0f172a', light: '#ffffff' }
     })
       .then((url) => {
@@ -198,6 +200,15 @@ export default function CheckoutModal() {
     }
     setCopiedUpi(true);
     setTimeout(() => setCopiedUpi(false), 2000);
+  };
+
+  const handleCopyAmount = () => {
+    const amtStr = effectivePayable % 1 !== 0 ? effectivePayable.toFixed(2) : String(effectivePayable || 0);
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(amtStr).catch(() => {});
+    }
+    setCopiedAmount(true);
+    setTimeout(() => setCopiedAmount(false), 2000);
   };
 
   const handlePincodeChange = (pin) => {
@@ -626,60 +637,85 @@ export default function CheckoutModal() {
               </div>
 
               <div className="flex flex-col sm:flex-row items-center gap-5">
-                {/* Scannable Live QR */}
-                <div className="p-3 bg-white rounded-2xl shadow-xl flex-shrink-0 text-center">
-                  {qrDataUrl ? (
-                    <img
-                      src={qrDataUrl}
-                      alt={`UPI QR Code for ₹${formattedPayable}`}
-                      className="w-40 h-40 rounded-lg"
-                    />
-                  ) : (
-                    <div className="w-40 h-40 bg-slate-100 rounded-lg flex flex-col items-center justify-center text-slate-700">
-                      <QrCode className="w-16 h-16" />
-                      <span className="text-[10px] font-bold mt-1">Generating QR...</span>
-                    </div>
+                {/* Scannable Live QR + Save to Gallery */}
+                <div className="flex flex-col items-center gap-2 flex-shrink-0">
+                  <div className="p-3 bg-white rounded-2xl shadow-xl text-center">
+                    {qrDataUrl ? (
+                      <img
+                        src={qrDataUrl}
+                        alt={`UPI QR Code for ₹${formattedPayable}`}
+                        className="w-40 h-40 rounded-lg"
+                      />
+                    ) : (
+                      <div className="w-40 h-40 bg-slate-100 rounded-lg flex flex-col items-center justify-center text-slate-700">
+                        <QrCode className="w-16 h-16" />
+                        <span className="text-[10px] font-bold mt-1">Generating QR...</span>
+                      </div>
+                    )}
+                    <p className="text-[10px] font-mono font-bold text-slate-800 mt-1">
+                      Scan &amp; Pay ₹{formattedPayable}
+                    </p>
+                  </div>
+
+                  {qrDataUrl && (
+                    <a
+                      href={qrDataUrl}
+                      download={`HSW-${draftOrderNumber}-UPI-QR.png`}
+                      className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 shadow transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Save QR (Scan from Gallery)</span>
+                    </a>
                   )}
-                  <p className="text-[10px] font-mono font-bold text-slate-800 mt-1">
-                    Scan & Pay ₹{formattedPayable}
-                  </p>
                 </div>
 
-                {/* UPI ID & 1-Tap App Launch */}
+                {/* Copy UPI ID, Copy Amount & Optional App Intent */}
                 <div className="flex-1 space-y-3 w-full">
                   <div>
                     <p className="text-[11px] text-slate-400 uppercase font-bold mb-1">
-                      Official Store UPI ID:
+                      Step 1: Copy UPI ID &amp; Exact Amount (Recommended on Phone)
                     </p>
-                    <div className="flex items-center gap-2 bg-brand-surface border border-brand-border rounded-xl px-3 py-2">
+                    <div className="flex items-center gap-2 bg-brand-surface border border-amber-500/40 rounded-xl px-3 py-2">
                       <span className="text-xs sm:text-sm font-mono font-bold text-amber-300 truncate flex-1">
                         {activeUpiId}
                       </span>
                       <button
                         type="button"
                         onClick={handleCopyUpi}
-                        className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white flex items-center gap-1 flex-shrink-0"
+                        className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-xs font-extrabold text-slate-950 flex items-center gap-1 flex-shrink-0"
                       >
-                        {copiedUpi ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                        <span>{copiedUpi ? 'Copied' : 'Copy'}</span>
+                        {copiedUpi ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedUpi ? 'Copied' : 'Copy UPI'}</span>
                       </button>
                     </div>
                   </div>
 
-                  {/* Mobile 1-Tap UPI Intent Button */}
+                  <div className="flex items-center gap-2 bg-brand-surface border border-brand-border rounded-xl px-3 py-2">
+                    <div className="flex-1 min-w-0">
+                      <span className="text-[10px] uppercase text-slate-400 font-bold block">Exact Payable Amount</span>
+                      <span className="text-sm font-mono font-black text-emerald-400">₹{formattedPayable}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCopyAmount}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white flex items-center gap-1 flex-shrink-0"
+                    >
+                      {copiedAmount ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedAmount ? 'Copied' : 'Copy ₹'}</span>
+                    </button>
+                  </div>
+
+                  {/* Direct UPI Intent Button (Works for Merchant/Business UPIs) */}
                   <a
                     href={upiIntentUrl}
-                    className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 shadow-md transition-colors"
+                    className="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-300 font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-colors"
                   >
                     <Smartphone className="w-4 h-4" />
-                    <span>Open UPI App (GPay / PhonePe / Paytm) • ₹{formattedPayable}</span>
+                    <span>Open UPI App Directly • ₹{formattedPayable}</span>
                   </a>
 
                   <p className="text-[11px] text-slate-400 leading-relaxed">
-                    1. Scan the QR or tap <strong>Open UPI App</strong> to pay <strong>₹{formattedPayable}</strong>.<br />
-                    2. {autoSessionActive
-                      ? 'Return to this tab for automatic detection, or enter your UTR below to confirm instantly.'
-                      : 'Enter the UTR / Transaction Reference No. below to confirm your order.'}
+                    <strong className="text-amber-300">Note:</strong> GPay/PhonePe block direct app links for personal UPI IDs (&quot;security reasons&quot; / &quot;bank limit&quot;). If that happens, tap <strong className="text-white">Copy UPI</strong> or <strong className="text-white">Save QR</strong> and pay inside GPay, PhonePe, or Paytm, then enter your 12-digit UTR below.
                   </p>
                 </div>
               </div>
