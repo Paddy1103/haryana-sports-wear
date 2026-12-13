@@ -48,6 +48,18 @@ import AdminStockTab from './admin/AdminStockTab';
 
 const AVAILABLE_SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL', '28', '30', '32', '34', '36', '38', '40'];
 
+const PRESET_COLORS = [
+  { name: 'Air Force Navy', hex: '#1E293B' },
+  { name: 'Army Olive', hex: '#4B5320' },
+  { name: 'Camo Green', hex: '#3F6212' },
+  { name: 'Tactical Black', hex: '#111827' },
+  { name: 'Khaki Sand', hex: '#C2B280' },
+  { name: 'PT White', hex: '#F8FAFC' },
+  { name: 'Sky Blue', hex: '#0284C7' },
+  { name: 'Maroon', hex: '#7F1D1D' },
+  { name: 'Charcoal Grey', hex: '#475569' }
+];
+
 const PRESET_IMAGES = [
   { label: 'Air Force Overalls', url: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?w=800&auto=format&fit=crop&q=80' },
   { label: 'Army Camo Combat', url: 'https://images.unsplash.com/photo-1579829366248-204fe8413f31?w=800&auto=format&fit=crop&q=80' },
@@ -329,14 +341,29 @@ export default function AdminCatalogModal() {
       return;
     }
 
+    const cleanedColors = (formData.colors || [])
+      .map((c, idx) => ({
+        name: String(c?.name || '').trim() || (idx === 0 ? 'Standard' : ''),
+        hex: c?.hex || '#1E293B',
+        image: String(c?.image || '').trim() || formData.image
+      }))
+      .filter((c) => Boolean(c.name));
+
+    const payload = {
+      ...formData,
+      colors: cleanedColors.length > 0
+        ? cleanedColors
+        : [{ name: 'Standard', hex: '#1E293B', image: formData.image }]
+    };
+
     setIsSaving(true);
     setErrorMessage('');
     try {
       if (editingId) {
-        await updateProduct(editingId, formData);
+        await updateProduct(editingId, payload);
         showSuccess(`Updated "${formData.name}" in live catalogue!`);
       } else {
-        await addProduct(formData);
+        await addProduct(payload);
         showSuccess(`Published "${formData.name}" to live catalogue!`);
       }
       setActiveTab('catalog');
@@ -378,7 +405,7 @@ export default function AdminCatalogModal() {
       onClick={() => setIsAdminModalOpen(false)}
     >
       <div
-        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-6xl w-full max-h-[88svh] sm:max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden"
+        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-6xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
@@ -2319,54 +2346,178 @@ function checkBankCreditEmails() {
                   </div>
                 </div>
 
-                {/* Primary Color */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-brand-border/40">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
-                      Primary Color Name
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.colors?.[0]?.name || ''}
-                      onChange={(e) => {
-                        const val = e.target.value;
+                {/* Multi-Color Variants Editor */}
+                <div className="pt-3 border-t border-brand-border/40 space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-300 uppercase">
+                        Product Colors ({(formData.colors || []).length})
+                      </label>
+                      <p className="text-[11px] text-slate-400">
+                        Add one or more color variants for customers to pick from.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
                         setFormData(prev => ({
                           ...prev,
                           colors: [
-                            { ...(prev.colors?.[0] || { hex: '#1E293B', image: prev.image }), name: val },
-                            ...(prev.colors?.slice(1) || [])
+                            ...(prev.colors || []),
+                            { name: '', hex: '#1E293B', image: prev.image }
                           ]
                         }));
                       }}
-                      placeholder="e.g. Air Force Navy, Olive Green"
-                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
-                    />
+                      className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1 shadow transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Color</span>
+                    </button>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
-                      Color Swatch
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        value={formData.colors?.[0]?.hex || '#1E293B'}
-                        onChange={(e) => {
-                          const hex = e.target.value;
-                          setFormData(prev => ({
-                            ...prev,
-                            colors: [
-                              { ...(prev.colors?.[0] || { name: 'Standard', image: prev.image }), hex },
-                              ...(prev.colors?.slice(1) || [])
-                            ]
-                          }));
-                        }}
-                        className="h-9 w-12 rounded-lg bg-brand-surface border border-brand-border cursor-pointer"
-                      />
-                      <span className="text-xs font-mono text-slate-400">
-                        {formData.colors?.[0]?.hex || '#1E293B'}
-                      </span>
-                    </div>
+                  {/* Quick Preset Defence Color Chips */}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[10px] font-bold uppercase text-slate-400 mr-1">
+                      Quick Add:
+                    </span>
+                    {PRESET_COLORS.map((preset) => {
+                      const alreadyAdded = (formData.colors || []).some(
+                        c => (c.name || '').trim().toLowerCase() === preset.name.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={preset.name}
+                          type="button"
+                          disabled={alreadyAdded}
+                          onClick={() => {
+                            setFormData(prev => {
+                              const current = prev.colors || [];
+                              // Fill first blank slot if present, else append
+                              const blankIdx = current.findIndex(c => !String(c.name || '').trim());
+                              if (blankIdx >= 0) {
+                                return {
+                                  ...prev,
+                                  colors: current.map((c, idx) =>
+                                    idx === blankIdx ? { ...c, name: preset.name, hex: preset.hex } : c
+                                  )
+                                };
+                              }
+                              return {
+                                ...prev,
+                                colors: [
+                                  ...current,
+                                  { name: preset.name, hex: preset.hex, image: prev.image }
+                                ]
+                              };
+                            });
+                          }}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
+                            alreadyAdded
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 cursor-default'
+                              : 'bg-brand-surface border-brand-border text-slate-300 hover:border-amber-400 hover:text-white'
+                          }`}
+                        >
+                          <span
+                            className="w-2.5 h-2.5 rounded-full border border-white/30 flex-shrink-0"
+                            style={{ backgroundColor: preset.hex }}
+                          />
+                          <span>{alreadyAdded ? `✓ ${preset.name}` : preset.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Editable Color Rows */}
+                  <div className="space-y-2.5">
+                    {(formData.colors || []).map((colorItem, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-xl bg-brand-surface/80 border border-brand-border grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center"
+                      >
+                        <div className="sm:col-span-2 flex items-center gap-2">
+                          <input
+                            type="color"
+                            value={colorItem.hex || '#1E293B'}
+                            onChange={(e) => {
+                              const hex = e.target.value;
+                              setFormData(prev => ({
+                                ...prev,
+                                colors: (prev.colors || []).map((c, i) =>
+                                  i === idx ? { ...c, hex } : c
+                                )
+                              }));
+                            }}
+                            className="h-9 w-11 rounded-lg bg-brand-dark border border-brand-border cursor-pointer flex-shrink-0"
+                            title="Pick color swatch"
+                          />
+                          <span className="text-[11px] font-mono text-slate-400 truncate">
+                            {colorItem.hex || '#1E293B'}
+                          </span>
+                        </div>
+
+                        <div className="sm:col-span-5">
+                          <input
+                            type="text"
+                            value={colorItem.name || ''}
+                            onChange={(e) => {
+                              const name = e.target.value;
+                              setFormData(prev => ({
+                                ...prev,
+                                colors: (prev.colors || []).map((c, i) =>
+                                  i === idx ? { ...c, name } : c
+                                )
+                              }));
+                            }}
+                            placeholder={idx === 0 ? 'Primary color e.g. Air Force Navy' : `Color #${idx + 1} e.g. Olive Green`}
+                            className="w-full px-3 py-2 bg-brand-dark border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-4">
+                          <input
+                            type="url"
+                            value={idx === 0 ? (formData.image || '') : (colorItem.image || '')}
+                            readOnly={idx === 0}
+                            onChange={(e) => {
+                              if (idx === 0) return;
+                              const image = e.target.value;
+                              setFormData(prev => ({
+                                ...prev,
+                                colors: (prev.colors || []).map((c, i) =>
+                                  i === idx ? { ...c, image } : c
+                                )
+                              }));
+                            }}
+                            placeholder={idx === 0 ? 'Uses main product photo' : 'Optional photo URL for this color'}
+                            className={`w-full px-3 py-2 bg-brand-dark border border-brand-border rounded-xl text-xs focus:outline-none focus:border-amber-400 ${
+                              idx === 0 ? 'text-slate-400 cursor-not-allowed' : 'text-slate-200'
+                            }`}
+                          />
+                        </div>
+
+                        <div className="sm:col-span-1 flex justify-end">
+                          {(formData.colors || []).length > 1 ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFormData(prev => ({
+                                  ...prev,
+                                  colors: (prev.colors || []).filter((_, i) => i !== idx)
+                                }));
+                              }}
+                              className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 transition-colors"
+                              title="Remove color"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          ) : (
+                            <span className="text-[10px] font-bold uppercase text-amber-400 px-1.5">
+                              Main
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
 

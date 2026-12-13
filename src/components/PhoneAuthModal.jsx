@@ -301,7 +301,7 @@ export default function PhoneAuthModal() {
       onClick={handleClose}
     >
       <div
-        className="relative bg-[#0f172a] border border-amber-500/40 rounded-t-3xl sm:rounded-3xl max-w-md w-full max-h-[88svh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
+        className="relative bg-[#0f172a] border border-amber-500/40 rounded-t-3xl sm:rounded-3xl max-w-md w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Solid Crisp Header */}

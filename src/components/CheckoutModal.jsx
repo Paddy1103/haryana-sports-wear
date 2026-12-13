@@ -17,7 +17,8 @@ import {
   Smartphone,
   AlertCircle,
   Loader2,
-  RefreshCw
+  RefreshCw,
+  ChevronDown
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
@@ -87,6 +88,16 @@ export default function CheckoutModal() {
   const [paymentError, setPaymentError] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [orderReceipt, setOrderReceipt] = useState(null);
+  const [isInputFocused, setIsInputFocused] = useState(false);
+
+  const dismissKeyboard = () => {
+    try {
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+    } catch {}
+    setIsInputFocused(false);
+  };
 
   const activeUpiId = merchantUpiId || '9416939441@upi';
   const activeMerchantName = merchantName || 'Haryana Sports Wear';
@@ -202,6 +213,7 @@ export default function CheckoutModal() {
 
   const handleNextToPayment = async (e) => {
     e.preventDefault();
+    dismissKeyboard();
     setPaymentError('');
     setPayableAmount(null);
     setAutoSessionActive(false);
@@ -268,6 +280,7 @@ export default function CheckoutModal() {
 
   const handleConfirmOrder = async (e) => {
     if (e) e.preventDefault();
+    dismissKeyboard();
     setPaymentError('');
 
     const cleanUtr = utrNumber.trim();
@@ -333,38 +346,70 @@ export default function CheckoutModal() {
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 touch-none overscroll-none"
-      onClick={handleClose}
+      onClick={() => {
+        dismissKeyboard();
+        handleClose();
+      }}
     >
       <div
-        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-3xl w-full max-h-[88svh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
+        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-3xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
+        onFocusCapture={(e) => {
+          if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) {
+            setIsInputFocused(true);
+          }
+        }}
+        onBlurCapture={() => {
+          setTimeout(() => {
+            const tag = document.activeElement?.tagName;
+            if (!['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) {
+              setIsInputFocused(false);
+            }
+          }, 80);
+        }}
       >
         {/* Header */}
-        <div className="flex-shrink-0 p-4 sm:p-5 border-b border-brand-border bg-brand-dark flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 font-black flex items-center justify-center text-sm shadow">
+        <div
+          onClick={dismissKeyboard}
+          className="flex-shrink-0 p-4 sm:p-5 border-b border-brand-border bg-brand-dark flex items-center justify-between gap-2"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 font-black flex items-center justify-center text-sm shadow flex-shrink-0">
               {step === 'shipping' ? '1' : step === 'payment' ? '2' : '✓'}
             </span>
-            <div>
-              <h2 className="font-display text-lg font-bold text-white uppercase tracking-wider">
-                {step === 'shipping' && 'Step 1: Contact & Delivery Address'}
-                {step === 'payment' && 'Step 2: Prepaid UPI Payment (0% Fee)'}
+            <div className="min-w-0">
+              <h2 className="font-display text-base sm:text-lg font-bold text-white uppercase tracking-wider truncate">
+                {step === 'shipping' && 'Step 1: Contact & Delivery'}
+                {step === 'payment' && 'Step 2: Prepaid UPI Payment'}
                 {step === 'success' && 'Order Confirmed'}
               </h2>
-              <p className="text-[11px] text-amber-400 font-semibold">
+              <p className="text-[11px] text-amber-400 font-semibold truncate">
                 Haryana Sports Wear • Halwara, Ludhiana (141106)
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleClose}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 transition-colors flex-shrink-0"
-            aria-label="Close Checkout"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            {isInputFocused && (
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={dismissKeyboard}
+                className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-[11px] font-bold flex items-center gap-1"
+              >
+                <ChevronDown className="w-3.5 h-3.5" />
+                <span>Hide Keys</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleClose}
+              className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 transition-colors flex-shrink-0"
+              aria-label="Close Checkout"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Body */}
@@ -375,7 +420,14 @@ export default function CheckoutModal() {
 
         {/* STEP 1: SHIPPING FORM */}
         {step === 'shipping' && (
-          <form onSubmit={handleNextToPayment} className="p-5 sm:p-8 space-y-6">
+          <form
+            id="checkout-shipping-form"
+            onSubmit={handleNextToPayment}
+            onInvalid={(e) => {
+              e.target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+            }}
+            className="p-5 sm:p-8 space-y-5"
+          >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs font-bold text-slate-300 block mb-1">Full Name *</label>
@@ -398,6 +450,8 @@ export default function CheckoutModal() {
                   <Phone className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
                   <input
                     type="tel"
+                    inputMode="numeric"
+                    enterKeyHint="next"
                     required
                     placeholder="e.g. 9416939441"
                     value={formData.phone}
@@ -445,6 +499,8 @@ export default function CheckoutModal() {
                 <label className="text-xs font-bold text-slate-300 block mb-1">PIN Code *</label>
                 <input
                   type="text"
+                  inputMode="numeric"
+                  enterKeyHint="next"
                   required
                   maxLength={6}
                   value={formData.pincode}
@@ -475,6 +531,7 @@ export default function CheckoutModal() {
                 <label className="text-xs font-bold text-slate-300 block mb-1">State *</label>
                 <input
                   type="text"
+                  enterKeyHint="done"
                   required
                   value={formData.state}
                   onChange={(e) => setFormData({ ...formData, state: e.target.value })}
@@ -495,20 +552,19 @@ export default function CheckoutModal() {
                 <strong className="text-brand-gold text-sm font-bold">₹{finalTotal.toLocaleString('en-IN')}</strong>
               </div>
             </div>
-
-            <button
-              type="submit"
-              disabled={isInitializingPayment}
-              className="w-full py-4 rounded-xl bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-500 text-slate-950 font-display text-base uppercase font-extrabold tracking-wider shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 hover:opacity-95 transition-all disabled:opacity-60"
-            >
-              <span>{isInitializingPayment ? 'Preparing UPI Payment...' : 'Continue to Payment & Verification'}</span>
-            </button>
           </form>
         )}
 
         {/* STEP 2: PREPAID UPI PAYMENT ONLY (NO PAY ON DELIVERY) */}
         {step === 'payment' && (
-          <form onSubmit={handleConfirmOrder} className="p-5 sm:p-8 space-y-5">
+          <form
+            id="checkout-payment-form"
+            onSubmit={handleConfirmOrder}
+            onInvalid={(e) => {
+              e.target?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+            }}
+            className="p-5 sm:p-8 space-y-5"
+          >
             <div className="flex items-center justify-between border-b border-brand-border pb-3">
               <button
                 type="button"
@@ -637,6 +693,7 @@ export default function CheckoutModal() {
                   <input
                     type="text"
                     required
+                    enterKeyHint="next"
                     value={utrNumber}
                     onChange={(e) => setUtrNumber(e.target.value.toUpperCase())}
                     placeholder="e.g. 432189012345 (12-digit UTR)"
@@ -650,6 +707,7 @@ export default function CheckoutModal() {
                   </label>
                   <input
                     type="text"
+                    enterKeyHint="done"
                     value={payerUpiId}
                     onChange={(e) => setPayerUpiId(e.target.value)}
                     placeholder="e.g. yourname@okicici"
@@ -658,22 +716,6 @@ export default function CheckoutModal() {
                 </div>
               </div>
             </div>
-
-            {/* Confirm Paid Order Button */}
-            <button
-              type="submit"
-              disabled={isProcessing}
-              className="w-full py-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-display text-base uppercase font-bold tracking-wider shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
-            >
-              {isProcessing ? (
-                <span>Recording Prepaid Order...</span>
-              ) : (
-                <>
-                  <ShieldCheck className="w-5 h-5" />
-                  <span>Confirm Paid Order (₹{formattedPayable}) & View Invoice</span>
-                </>
-              )}
-            </button>
           </form>
         )}
 
@@ -898,6 +940,51 @@ export default function CheckoutModal() {
           </div>
         )}
         </div>
+
+        {/* Sticky Bottom Action Bar for Step 1 & Step 2 (Always accessible above mobile keyboard) */}
+        {(step === 'shipping' || step === 'payment') && (
+          <div className="flex-shrink-0 p-3 sm:p-4 border-t border-brand-border bg-brand-dark flex items-center gap-2 safe-bottom">
+            {isInputFocused && (
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={dismissKeyboard}
+                className="px-3 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-brand-border text-amber-300 text-xs font-bold flex items-center gap-1 flex-shrink-0"
+                title="Hide Keyboard"
+              >
+                <ChevronDown className="w-4 h-4" />
+                <span className="hidden xs:inline">Done</span>
+              </button>
+            )}
+
+            {step === 'shipping' ? (
+              <button
+                type="submit"
+                form="checkout-shipping-form"
+                disabled={isInitializingPayment}
+                className="flex-1 py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-500 text-slate-950 font-display text-sm sm:text-base uppercase font-extrabold tracking-wider shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 hover:opacity-95 transition-all disabled:opacity-60"
+              >
+                <span>{isInitializingPayment ? 'Preparing UPI Payment...' : 'Continue to Payment & Verification'}</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                form="checkout-payment-form"
+                disabled={isProcessing}
+                className="flex-1 py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-display text-sm sm:text-base uppercase font-bold tracking-wider shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+              >
+                {isProcessing ? (
+                  <span>Recording Prepaid Order...</span>
+                ) : (
+                  <>
+                    <ShieldCheck className="w-5 h-5 flex-shrink-0" />
+                    <span className="truncate">Confirm Paid Order (₹{formattedPayable})</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+        )}
 
       </div>
 

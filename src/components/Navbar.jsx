@@ -522,7 +522,7 @@ export default function Navbar({ onNavigate, activeSection }) {
             onClick={() => setIsMobileMenuOpen(false)}
           >
             <div
-              className="bg-brand-surface border-b border-brand-border w-full max-h-[88svh] flex flex-col overflow-hidden shadow-2xl"
+              className="bg-brand-surface border-b border-brand-border w-full max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex-shrink-0 px-4 py-3 bg-brand-dark border-b border-brand-border flex items-center justify-between">
