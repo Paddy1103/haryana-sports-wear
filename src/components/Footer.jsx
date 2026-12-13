@@ -137,7 +137,12 @@ export default function Footer({ onNavigate }) {
         <div className="mt-8 pt-6 border-t border-brand-border/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
           <span>© {new Date().getFullYear()} Haryana Sports Wear. Halwara, Ludhiana, Punjab 141106.</span>
           <div className="flex items-center gap-3">
-            <span>Official Storefront</span>
+            <a
+              href="/privacy.html"
+              className="text-slate-400 hover:text-amber-300 transition-colors"
+            >
+              Privacy Policy
+            </a>
             <span>•</span>
             <button
               type="button"

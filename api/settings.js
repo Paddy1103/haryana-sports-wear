@@ -40,6 +40,27 @@ function sanitizeCouponsList(rawList) {
   return clean;
 }
 
+function sanitizeSavedUpiIds(rawList, fallbackUpi = DEFAULT_UPI_ID) {
+  const seen = new Set();
+  const clean = [];
+  if (Array.isArray(rawList)) {
+    for (const item of rawList) {
+      const val = String(item || '').trim();
+      if (!val || !val.includes('@') || val.length > 80) continue;
+      const key = val.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      clean.push(val);
+      if (clean.length >= 10) break;
+    }
+  }
+  const fb = String(fallbackUpi || '').trim();
+  if (fb && fb.includes('@') && !seen.has(fb.toLowerCase())) {
+    clean.unshift(fb);
+  }
+  return clean;
+}
+
 export default async function handler(req, res) {
   const supabase = getSupabaseAdmin();
 
@@ -52,6 +73,7 @@ export default async function handler(req, res) {
     let autoUpiEnabled = true;
     let upiWebhookSecret = getDefaultWebhookSecret();
     let otpOnceOnly = true;
+    let savedUpiIds = [];
     const isAdminReq = verifyAdminRequest(req);
 
     if (supabase) {
@@ -67,7 +89,8 @@ export default async function handler(req, res) {
             'coupons_list',
             'auto_upi_enabled',
             'upi_webhook_secret',
-            'otp_once_only'
+            'otp_once_only',
+            'saved_upi_ids'
           ]);
 
         if (Array.isArray(data)) {
@@ -97,12 +120,22 @@ export default async function handler(req, res) {
             if (row.key === 'otp_once_only' && row.value !== undefined) {
               otpOnceOnly = row.value !== 'false';
             }
+            if (row.key === 'saved_upi_ids' && row.value) {
+              try {
+                const parsed = JSON.parse(row.value);
+                if (Array.isArray(parsed)) savedUpiIds = parsed;
+              } catch {
+                // ignore invalid saved_upi_ids json
+              }
+            }
           }
         }
       } catch {
         // Fallback to env/default if store_settings table hasn't been created yet
       }
     }
+
+    const normalizedSavedUpis = sanitizeSavedUpiIds(savedUpiIds, merchantUpiId);
 
     return res.status(200).json({
       configured: Boolean(supabase),
@@ -113,7 +146,7 @@ export default async function handler(req, res) {
       coupons,
       autoUpiEnabled,
       otpOnceOnly,
-      ...(isAdminReq ? { upiWebhookSecret } : {})
+      ...(isAdminReq ? { upiWebhookSecret, savedUpiIds: normalizedSavedUpis } : {})
     });
   }
 
@@ -197,6 +230,16 @@ export default async function handler(req, res) {
         });
       }
 
+      let sanitizedSavedUpiIds;
+      if (body.savedUpiIds !== undefined) {
+        sanitizedSavedUpiIds = sanitizeSavedUpiIds(body.savedUpiIds, body.merchantUpiId || '');
+        rows.push({
+          key: 'saved_upi_ids',
+          value: JSON.stringify(sanitizedSavedUpiIds),
+          updated_at: now
+        });
+      }
+
       if (rows.length === 0) {
         return res.status(400).json({ error: 'No settings provided to update.' });
       }
@@ -216,7 +259,8 @@ export default async function handler(req, res) {
         coupons: sanitizedCoupons,
         autoUpiEnabled: body.autoUpiEnabled,
         upiWebhookSecret: body.upiWebhookSecret,
-        otpOnceOnly: body.otpOnceOnly
+        otpOnceOnly: body.otpOnceOnly,
+        savedUpiIds: sanitizedSavedUpiIds
       });
     } catch (err) {
       console.error('[/api/settings] error:', err);

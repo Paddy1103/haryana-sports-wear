@@ -122,15 +122,19 @@ export default async function handler(req, res) {
       }
 
       let productRow;
-      if (body.stockQuantity !== undefined) {
-        const stockQuantity = Math.max(0, Number(body.stockQuantity ?? 0) || 0);
+      if (body.stockQuantity !== undefined || body.lowStockThreshold !== undefined) {
+        const updates = { updated_at: new Date().toISOString() };
+        if (body.stockQuantity !== undefined) {
+          const stockQuantity = Math.max(0, Number(body.stockQuantity ?? 0) || 0);
+          updates.stock_quantity = stockQuantity;
+          updates.in_stock = stockQuantity > 0;
+        }
+        if (body.lowStockThreshold !== undefined) {
+          updates.low_stock_threshold = Math.max(1, Number(body.lowStockThreshold ?? 5) || 5);
+        }
         const { data, error } = await supabase
           .from('products')
-          .update({
-            stock_quantity: stockQuantity,
-            in_stock: stockQuantity > 0,
-            updated_at: new Date().toISOString()
-          })
+          .update(updates)
           .eq('id', id)
           .select('*')
           .single();

@@ -28,9 +28,9 @@ export default function Hero({ onExploreCatalog }) {
               </div>
 
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 pt-1 text-[11px]">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-amber-200 font-medium">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-amber-200 font-medium max-w-full text-left">
                   <MapPin className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
-                  Guard room, Near Halwara Airforce station, Ludhiana (141106)
+                  <span className="break-words">Guard room, Near Halwara Airforce station, Ludhiana (141106)</span>
                 </span>
                 <a
                   href={`https://wa.me/91${OFFICIAL_PHONE}?text=Hello%20Haryana%20Sports%20Wear,%20I%20have%20an%20inquiry`}

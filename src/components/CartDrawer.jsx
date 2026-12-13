@@ -61,15 +61,15 @@ export default function CartDrawer() {
   const freeShippingPercent = Math.min(100, Math.round((cartSubtotal / freeShippingThreshold) * 100));
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden animate-fadeIn">
+    <div className="fixed inset-0 z-50 overflow-hidden touch-none overscroll-none">
       {/* Backdrop */}
       <div 
-        className="absolute inset-0 bg-slate-950/85 transition-opacity"
+        className="absolute inset-0 bg-slate-950/85"
         onClick={() => setIsCartOpen(false)}
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
-        <div className="w-screen max-w-md bg-brand-surface border-l border-brand-border flex flex-col h-[100dvh] shadow-2xl">
+        <div className="w-[calc(100vw-1.5rem)] sm:w-screen max-w-md bg-brand-surface border-l border-brand-border flex flex-col h-[100svh] sm:h-[100dvh] shadow-2xl">
           
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-brand-border flex items-center justify-between bg-brand-dark/60">

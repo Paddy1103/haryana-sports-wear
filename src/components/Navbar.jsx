@@ -22,6 +22,7 @@ import {
   Truck
 } from 'lucide-react';
 import { useCart, OFFICIAL_PHONE, OFFICIAL_EMAIL } from '../context/CartContext';
+import { acquireBodyScrollLock } from '../utils/scrollLock';
 
 export default function Navbar({ onNavigate, activeSection }) {
   const { 
@@ -63,6 +64,20 @@ export default function Navbar({ onNavigate, activeSection }) {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Lock background page scroll while mobile menu drawer is open
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const release = acquireBodyScrollLock();
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setIsMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      release();
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [isMobileMenuOpen]);
 
   // Auto focus mobile search input when opened
   useEffect(() => {
@@ -126,38 +141,34 @@ export default function Navbar({ onNavigate, activeSection }) {
       </div>
 
       {/* 2. MAIN STICKY NAVBAR */}
-      <header className="sticky top-0 z-40 w-full bg-[#0b1324] bg-gradient-to-r from-[#FF9933]/10 via-[#0b1324] to-[#138808]/10 shadow-lg shadow-slate-950/20 transition-all">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 sm:h-[72px] gap-2 sm:gap-4">
+      <header className="sticky top-0 z-40 w-full max-w-full bg-[#0b1324] bg-gradient-to-r from-[#FF9933]/10 via-[#0b1324] to-[#138808]/10 shadow-lg shadow-slate-950/20">
+        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-14 sm:h-[72px] gap-1.5 sm:gap-4 min-w-0">
             
             {/* Logo Area */}
             <div 
               onClick={() => onNavigate('home')} 
-              className="flex items-center gap-1.5 sm:gap-3 cursor-pointer group flex-shrink-0 select-none py-1"
+              className="flex items-center gap-1.5 sm:gap-3 cursor-pointer group min-w-0 flex-1 sm:flex-initial sm:flex-shrink-0 select-none py-1"
             >
-              <div className="relative w-8 h-8 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-amber-400/80 shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform duration-300 flex-shrink-0 bg-slate-900">
+              <div className="relative w-8 h-8 sm:w-11 sm:h-11 rounded-full overflow-hidden border-2 border-amber-400/80 shadow-lg shadow-amber-500/20 flex-shrink-0 bg-slate-900">
                 <img src="/logo.jpg" alt="Haryana Sports Wear Logo" className="w-full h-full object-cover" />
               </div>
-              <div className="flex flex-col">
-                <div className="flex items-center gap-1">
-                  <span className="font-display text-xs sm:text-xl md:text-2xl font-bold tracking-tight text-white uppercase group-hover:text-brand-gold transition-colors whitespace-nowrap">
-                    HARYANA
-                  </span>
-                  <span className="font-display text-xs sm:text-xl md:text-2xl font-bold tracking-tight text-amber-400 uppercase whitespace-nowrap">
-                    SPORTS WEAR
+              <div className="flex flex-col min-w-0">
+                <div className="flex items-center gap-1 min-w-0">
+                  <span className="font-display text-[13px] xs:text-sm sm:text-xl md:text-2xl font-bold tracking-tight text-white uppercase group-hover:text-brand-gold transition-colors truncate">
+                    HARYANA <span className="text-amber-400">SPORTS WEAR</span>
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 -mt-0.5">
-                  <span className="text-[8px] sm:text-[9px] tracking-wider text-emerald-400 font-extrabold uppercase whitespace-nowrap">
+                <div className="flex items-center gap-1.5 -mt-0.5 min-w-0">
+                  <span className="text-[8px] sm:text-[9px] tracking-wider text-emerald-400 font-extrabold uppercase truncate">
                     DEFENCE UNIFORMS
                   </span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping flex-shrink-0 hidden sm:inline-block" />
                 </div>
               </div>
             </div>
 
             {/* Right Side Actions: Adaptive for Mobile, Tablet, and Desktop */}
-            <div className="flex items-center gap-1.5 sm:gap-2.5 md:gap-3 flex-shrink-0">
+            <div className="flex items-center gap-1 sm:gap-2.5 md:gap-3 flex-shrink-0">
               
               {/* Desktop / Tablet Live Search Input */}
               <div ref={searchRef} className="relative hidden sm:block w-44 md:w-60 lg:w-72 xl:w-80">
@@ -226,8 +237,11 @@ export default function Navbar({ onNavigate, activeSection }) {
 
               {/* Mobile Quick Search Button (Screen < 640px) */}
               <button
-                onClick={() => setIsMobileSearchOpen(!isMobileSearchOpen)}
-                className={`sm:hidden p-2 rounded-xl border transition-colors ${
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  setIsMobileSearchOpen(!isMobileSearchOpen);
+                }}
+                className={`sm:hidden p-1.5 rounded-xl border transition-colors ${
                   isMobileSearchOpen 
                     ? 'bg-amber-500 text-slate-950 border-amber-400' 
                     : 'bg-brand-surface border-brand-border text-slate-300 hover:text-white'
@@ -327,7 +341,7 @@ export default function Navbar({ onNavigate, activeSection }) {
               {/* Wishlist Icon Button */}
               <button
                 onClick={() => onNavigate('wishlist')}
-                className="relative p-2 sm:p-2.5 rounded-xl bg-brand-surface border border-brand-border hover:border-slate-600 text-slate-300 hover:text-white transition-colors flex-shrink-0"
+                className="relative p-1.5 sm:p-2.5 rounded-xl bg-brand-surface border border-brand-border hover:border-slate-600 text-slate-300 hover:text-white transition-colors flex-shrink-0"
                 aria-label="Wishlist"
               >
                 <Heart className={`w-4 h-4 sm:w-5 sm:h-5 ${wishlist.length > 0 ? 'fill-red-500 text-red-500' : ''}`} />
@@ -341,7 +355,7 @@ export default function Navbar({ onNavigate, activeSection }) {
               {/* Cart Button: Compact icon on mobile, full tag on tablet & desktop */}
               <button
                 onClick={() => setIsCartOpen(true)}
-                className="relative flex items-center gap-2 p-2 sm:px-3 sm:py-2 rounded-xl bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-yellow-600 hover:to-amber-600 text-white font-semibold text-xs shadow-lg shadow-amber-500/20 transition-all transform hover:scale-[1.02] active:scale-95 flex-shrink-0"
+                className="relative flex items-center gap-2 p-1.5 sm:px-3 sm:py-2 rounded-xl bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-yellow-600 hover:to-amber-600 text-white font-semibold text-xs shadow-lg shadow-amber-500/20 transition-colors active:scale-95 flex-shrink-0"
                 aria-label="Shopping Bag"
               >
                 <div className="relative">
@@ -360,15 +374,18 @@ export default function Navbar({ onNavigate, activeSection }) {
 
               {/* Mobile Menu Toggle (Hamburger / Close) */}
               <button
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className={`lg:hidden p-2 rounded-xl border transition-colors flex-shrink-0 ${
+                onClick={() => {
+                  setIsMobileSearchOpen(false);
+                  setIsMobileMenuOpen(!isMobileMenuOpen);
+                }}
+                className={`lg:hidden p-1.5 sm:p-2 rounded-xl border transition-colors flex-shrink-0 ${
                   isMobileMenuOpen 
                     ? 'bg-amber-500 text-slate-950 border-amber-400' 
                     : 'bg-brand-surface border-brand-border text-slate-300 hover:text-white'
                 }`}
                 aria-label="Toggle Navigation Menu"
               >
-                {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+                {isMobileMenuOpen ? <X className="w-4 h-4 sm:w-5 sm:h-5" /> : <Menu className="w-4 h-4 sm:w-5 sm:h-5" />}
               </button>
 
             </div>
@@ -434,18 +451,21 @@ export default function Navbar({ onNavigate, activeSection }) {
           </div>
         </div>
 
-        {/* 3. MOBILE INSTANT SEARCH SLIDE-DOWN (Active when search icon tapped on mobile) */}
+        {/* 3. MOBILE INSTANT SEARCH OVERLAY (Anchored below sticky header so layout never jumps) */}
         {isMobileSearchOpen && (
-          <div className="sm:hidden bg-brand-surface/95 backdrop-blur-md border-b border-brand-border px-3 py-2.5 animate-fadeIn">
+          <div className="sm:hidden absolute left-0 right-0 top-full z-40 bg-brand-surface border-b border-brand-border px-3 py-2.5 shadow-2xl">
             <div className="relative">
               <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400 pointer-events-none" />
               <input
                 ref={mobileSearchInputRef}
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCatalogSearch(e.target.value);
+                }}
                 placeholder="Search IAF jacket, PT kit, camo..."
-                className="w-full pl-9 pr-9 py-2 bg-brand-dark border border-amber-500/50 rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
+                className="w-full pl-9 pr-9 py-2 bg-brand-dark border border-amber-500/50 rounded-xl text-base sm:text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
               />
               {searchQuery ? (
                 <button 
@@ -495,9 +515,33 @@ export default function Navbar({ onNavigate, activeSection }) {
           </div>
         )}
 
-        {/* 4. MOBILE NAVIGATION DRAWER (Slide-over / Full Accordion) */}
+        {/* 4. MOBILE NAVIGATION DRAWER (Fixed Overlay Sheet — never pushes navbar or page) */}
         {isMobileMenuOpen && (
-          <div className="lg:hidden bg-brand-surface/98 backdrop-blur-xl border-b border-brand-border px-4 py-4 space-y-3.5 max-h-[85vh] overflow-y-auto animate-fadeIn">
+          <div
+            className="lg:hidden fixed inset-0 z-50 bg-slate-950/85 flex flex-col justify-start touch-none overscroll-none"
+            onClick={() => setIsMobileMenuOpen(false)}
+          >
+            <div
+              className="bg-brand-surface border-b border-brand-border w-full max-h-[88svh] flex flex-col overflow-hidden shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex-shrink-0 px-4 py-3 bg-brand-dark border-b border-brand-border flex items-center justify-between">
+                <span className="font-display font-bold text-sm uppercase tracking-wider text-white">
+                  Haryana Sports Wear Menu
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="w-9 h-9 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15"
+                  aria-label="Close Menu"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div
+                className="flex-1 min-h-0 px-4 py-4 space-y-3.5 overflow-y-auto overscroll-contain touch-pan-y"
+                style={{ WebkitOverflowScrolling: 'touch' }}
+              >
             
             {/* Store Location & Contact strip */}
             <div className="p-2.5 bg-brand-dark rounded-xl border border-brand-border text-xs text-slate-300 space-y-1">
@@ -628,6 +672,8 @@ export default function Navbar({ onNavigate, activeSection }) {
                 <span>Official WhatsApp: +91 {OFFICIAL_PHONE}</span>
               </a>
             </div>
+              </div>
+            </div>
           </div>
         )}
 
@@ -641,7 +687,7 @@ export default function Navbar({ onNavigate, activeSection }) {
 
       {/* 5. MODERN MOBILE BOTTOM NAVIGATION BAR (Fixed on Mobile Screens for 1-Handed Navigation) */}
       <nav 
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0b1324] shadow-2xl safe-bottom"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0b1324] border-t border-white/10 shadow-2xl safe-bottom transform-gpu"
         aria-label="Mobile Bottom Navigation"
       >
         <div className="grid grid-cols-3 h-[2px] w-full">

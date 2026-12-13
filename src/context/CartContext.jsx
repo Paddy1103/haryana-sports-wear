@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { INITIAL_PRODUCTS } from '../data/products';
+import { acquireBodyScrollLock } from '../utils/scrollLock';
 
 const CartContext = createContext();
 
@@ -155,8 +156,7 @@ export function CartProvider({ children }) {
       Boolean(quickViewProduct);
 
     if (hasOpenModal) {
-      const prevOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
+      const release = acquireBodyScrollLock();
       const handleEsc = (e) => {
         if (e.key !== 'Escape') return;
         if (isAuthModalOpen) setIsAuthModalOpen(false);
@@ -169,7 +169,7 @@ export function CartProvider({ children }) {
       };
       window.addEventListener('keydown', handleEsc);
       return () => {
-        document.body.style.overflow = prevOverflow;
+        release();
         window.removeEventListener('keydown', handleEsc);
       };
     }
@@ -187,6 +187,15 @@ export function CartProvider({ children }) {
       return localStorage.getItem('hsw_merchant_upi_id') || '9416939441@upi';
     } catch {
       return '9416939441@upi';
+    }
+  });
+  const [savedUpiIds, setSavedUpiIds] = useState(() => {
+    try {
+      const raw = localStorage.getItem('hsw_saved_upi_ids');
+      const parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : ['9416939441@upi'];
+    } catch {
+      return ['9416939441@upi'];
     }
   });
   const [merchantName, setMerchantName] = useState('Haryana Sports Wear');
@@ -246,6 +255,10 @@ export function CartProvider({ children }) {
       if (data.merchantUpiId) {
         setMerchantUpiId(data.merchantUpiId);
         try { localStorage.setItem('hsw_merchant_upi_id', data.merchantUpiId); } catch {}
+      }
+      if (Array.isArray(data.savedUpiIds) && data.savedUpiIds.length > 0) {
+        setSavedUpiIds(data.savedUpiIds);
+        try { localStorage.setItem('hsw_saved_upi_ids', JSON.stringify(data.savedUpiIds)); } catch {}
       }
       if (data.merchantName) setMerchantName(data.merchantName);
       if (data.phoneEmailClientId !== undefined) {
@@ -388,14 +401,27 @@ export function CartProvider({ children }) {
 
   const updateStoreSettings = async (
     newUpiId,
-    newMerchantName = 'Haryana Sports Wear',
-    newPhoneEmailClientId = phoneEmailClientId
+    newMerchantName = merchantName || 'Haryana Sports Wear',
+    newPhoneEmailClientId = phoneEmailClientId,
+    explicitSavedUpis = null
   ) => {
     const cleanUpi = String(newUpiId || '').trim();
+    const cleanName = String(newMerchantName || 'Haryana Sports Wear').trim();
     const cleanClientId = String(newPhoneEmailClientId ?? '').trim();
     if (!cleanUpi || !cleanUpi.includes('@')) {
       throw new Error('Please enter a valid UPI ID (e.g. yourname@okicici or 9416939441@ybl).');
     }
+
+    const baseSaved = Array.isArray(explicitSavedUpis) ? explicitSavedUpis : savedUpiIds;
+    const dedupMap = new Map();
+    dedupMap.set(cleanUpi.toLowerCase(), cleanUpi);
+    for (const item of baseSaved || []) {
+      const v = String(item || '').trim();
+      if (v && v.includes('@') && !dedupMap.has(v.toLowerCase())) {
+        dedupMap.set(v.toLowerCase(), v);
+      }
+    }
+    const nextSavedUpis = Array.from(dedupMap.values()).slice(0, 10);
 
     if (storageMode === 'supabase') {
       const res = await fetch('/api/settings', {
@@ -406,8 +432,9 @@ export function CartProvider({ children }) {
         },
         body: JSON.stringify({
           merchantUpiId: cleanUpi,
-          merchantName: newMerchantName,
-          phoneEmailClientId: cleanClientId
+          merchantName: cleanName,
+          phoneEmailClientId: cleanClientId,
+          savedUpiIds: nextSavedUpis
         })
       });
       const data = await res.json();
@@ -415,12 +442,36 @@ export function CartProvider({ children }) {
     }
 
     setMerchantUpiId(cleanUpi);
-    setMerchantName(newMerchantName);
+    setMerchantName(cleanName);
     setPhoneEmailClientId(cleanClientId);
+    setSavedUpiIds(nextSavedUpis);
     try {
       localStorage.setItem('hsw_merchant_upi_id', cleanUpi);
       localStorage.setItem('hsw_phone_email_client_id', cleanClientId);
+      localStorage.setItem('hsw_saved_upi_ids', JSON.stringify(nextSavedUpis));
     } catch {}
+  };
+
+  const removeSavedUpi = async (upiToRemove) => {
+    const targetLower = String(upiToRemove || '').trim().toLowerCase();
+    if (!targetLower || targetLower === String(merchantUpiId || '').trim().toLowerCase()) {
+      throw new Error('Switch to another active UPI ID before removing this one.');
+    }
+    const nextSaved = savedUpiIds.filter(u => u.toLowerCase() !== targetLower);
+    if (storageMode === 'supabase') {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': user.adminPin || ''
+        },
+        body: JSON.stringify({ savedUpiIds: nextSaved })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to update saved UPI list');
+    }
+    setSavedUpiIds(nextSaved);
+    try { localStorage.setItem('hsw_saved_upi_ids', JSON.stringify(nextSaved)); } catch {}
   };
 
   // Load live catalog from Vercel /api/products (Supabase)
@@ -743,17 +794,21 @@ export function CartProvider({ children }) {
     setQuickViewProduct(prev => (prev?.id === id ? null : prev));
   };
 
-  const updateProductStock = async (id, nextStock) => {
+  const updateProductStock = async (id, nextStock, nextThreshold = null) => {
     const cleanStock = Math.max(0, Number(nextStock) || 0);
+    const hasThreshold = nextThreshold !== null && nextThreshold !== undefined;
+    const cleanThreshold = hasThreshold ? Math.max(1, Number(nextThreshold) || 5) : null;
 
     if (storageMode === 'supabase') {
+      const payload = { id, stockQuantity: cleanStock };
+      if (hasThreshold) payload.lowStockThreshold = cleanThreshold;
       const res = await fetch('/api/products', {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
           'x-admin-pin': user.adminPin || ''
         },
-        body: JSON.stringify({ id, stockQuantity: cleanStock })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (!res.ok) {
@@ -766,7 +821,12 @@ export function CartProvider({ children }) {
     setProducts(prev =>
       prev.map(item =>
         item.id === id
-          ? { ...item, stockQuantity: cleanStock, inStock: cleanStock > 0 }
+          ? {
+              ...item,
+              stockQuantity: cleanStock,
+              inStock: cleanStock > 0,
+              ...(hasThreshold ? { lowStockThreshold: cleanThreshold } : {})
+            }
           : item
       )
     );
@@ -1221,6 +1281,8 @@ export function CartProvider({ children }) {
 
         // Store Payment, OTP & Coupon Settings
         merchantUpiId,
+        savedUpiIds,
+        removeSavedUpi,
         merchantName,
         phoneEmailClientId,
         updateStoreSettings,

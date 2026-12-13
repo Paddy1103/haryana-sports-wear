@@ -104,7 +104,7 @@ export default function CheckoutModal() {
       cu: 'INR',
       tn: `Order ${draftOrderNumber}`
     });
-    return `upi://pay?${params.toString()}`;
+    return `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
   }, [activeUpiId, activeMerchantName, effectivePayable, draftOrderNumber]);
 
   useEffect(() => {
@@ -332,11 +332,11 @@ export default function CheckoutModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 overscroll-contain"
+      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 touch-none overscroll-none"
       onClick={handleClose}
     >
       <div
-        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-3xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
+        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-3xl w-full max-h-[88svh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

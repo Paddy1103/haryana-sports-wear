@@ -7,10 +7,48 @@
     border-color: #e5e0d5;
   }
 
+  html {
+    overflow-x: clip;
+    max-width: 100%;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior-y: none;
+  }
+
   body {
     background-color: #faf8f3;
     color: #0f172a;
+    overflow-x: clip;
+    max-width: 100%;
+    overscroll-behavior-y: none;
+    touch-action: pan-y;
   }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+}
+
+/* Prevent mobile auto-zoom & screen jump when focusing inputs/selects */
+@media (max-width: 767px) {
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 /* Custom scrollbars */
@@ -42,8 +80,29 @@
 
 /* Print styles for GST Tax Invoice */
 @media print {
+  @page {
+    size: auto;
+    margin: 12mm;
+  }
+  html, body {
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+  }
   body * {
     visibility: hidden;
+  }
+  body > #root > div,
+  body > #root div:has(#printable-invoice) {
+    position: static !important;
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: white !important;
+    border: none !important;
+    box-shadow: none !important;
   }
   #printable-invoice, #printable-invoice * {
     visibility: visible;
@@ -53,7 +112,10 @@
     left: 0;
     top: 0;
     width: 100%;
+    max-width: none !important;
     background: white !important;
     color: black !important;
+    border: none !important;
+    box-shadow: none !important;
   }
 }

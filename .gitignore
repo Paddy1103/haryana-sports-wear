@@ -32,3 +32,10 @@ Thumbs.db
 
 # Local notes / prompts
 prompt.txt
+
+# Android TWA build & release signing secrets (never commit to Git)
+android-twa/
+*.jks
+*.keystore
+*.aab
+*.apk

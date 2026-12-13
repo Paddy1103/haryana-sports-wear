@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.haryanasportswear.app",
+      "sha256_cert_fingerprints": [
+        "AA:26:C3:40:CF:7E:8D:5D:80:30:D5:00:FC:7E:F2:0B:E2:F9:8B:77:18:A7:DA:AA:5E:30:20:68:26:92:48:4F"
+      ]
+    }
+  }
+]

@@ -35,9 +35,16 @@ import {
   ToggleRight,
   PauseCircle,
   PlayCircle,
-  LogOut
+  LogOut,
+  LayoutDashboard,
+  Boxes,
+  Download,
+  Smartphone
 } from 'lucide-react';
+import QRCode from 'qrcode';
 import { useCart, OFFICIAL_PHONE } from '../context/CartContext';
+import AdminDashboardTab from './admin/AdminDashboardTab';
+import AdminStockTab from './admin/AdminStockTab';
 
 const AVAILABLE_SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL', '28', '30', '32', '34', '36', '38', '40'];
 
@@ -76,6 +83,8 @@ export default function AdminCatalogModal() {
     logout,
     setIsAuthModalOpen,
     merchantUpiId,
+    savedUpiIds,
+    removeSavedUpi,
     merchantName,
     phoneEmailClientId,
     updateStoreSettings,
@@ -93,7 +102,7 @@ export default function AdminCatalogModal() {
     updateCouponSettings
   } = useCart();
 
-  const [activeTab, setActiveTab] = useState('catalog'); // 'catalog', 'orders', 'settings', 'form'
+  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard', 'orders', 'stock', 'catalog', 'coupons', 'settings', 'form'
   const [editingId, setEditingId] = useState(null);
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
@@ -105,10 +114,12 @@ export default function AdminCatalogModal() {
   const [videoUploadSource, setVideoUploadSource] = useState('file'); // 'file' or 'url'
   const [orderSearch, setOrderSearch] = useState('');
   const [paymentFilter, setPaymentFilter] = useState('all'); // 'all' | 'pending' | 'verified'
+  const [orderStatusFilter, setOrderStatusFilter] = useState('all'); // 'all' | 'awaiting' | 'processing' | 'dispatched' | 'outForDelivery' | 'delivered'
   const [copiedUtr, setCopiedUtr] = useState('');
   const [upiInput, setUpiInput] = useState(merchantUpiId || '9416939441@upi');
   const [merchantNameInput, setMerchantNameInput] = useState(merchantName || 'Haryana Sports Wear');
   const [phoneEmailInput, setPhoneEmailInput] = useState(phoneEmailClientId ?? '14394453035108648747');
+  const [previewQrUrl, setPreviewQrUrl] = useState('');
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [newCouponCode, setNewCouponCode] = useState('');
   const [newCouponType, setNewCouponType] = useState('percent');
@@ -133,6 +144,39 @@ export default function AdminCatalogModal() {
     refreshProducts();
     refreshOrders();
   }, [isAdminModalOpen, refreshProducts, refreshOrders]);
+
+  useEffect(() => {
+    setUpiInput(merchantUpiId || '9416939441@upi');
+    setMerchantNameInput(merchantName || 'Haryana Sports Wear');
+  }, [merchantUpiId, merchantName]);
+
+  useEffect(() => {
+    if (!isAdminModalOpen || activeTab !== 'settings') return;
+    const cleanUpi = String(upiInput || '').trim();
+    if (!cleanUpi || !cleanUpi.includes('@')) {
+      setPreviewQrUrl('');
+      return;
+    }
+    const params = new URLSearchParams({
+      pa: cleanUpi,
+      pn: String(merchantNameInput || 'Haryana Sports Wear').trim(),
+      am: '1.00',
+      cu: 'INR',
+      tn: 'HSW UPI Test'
+    });
+    const testUri = `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
+    let cancelled = false;
+    QRCode.toDataURL(testUri, { width: 160, margin: 2, color: { dark: '#0f172a', light: '#ffffff' } })
+      .then((url) => {
+        if (!cancelled) setPreviewQrUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setPreviewQrUrl('');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdminModalOpen, activeTab, upiInput, merchantNameInput]);
 
   // Form state
   const initialForm = {
@@ -330,11 +374,11 @@ export default function AdminCatalogModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 overscroll-contain"
+      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 touch-none overscroll-none"
       onClick={() => setIsAdminModalOpen(false)}
     >
       <div
-        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-5xl w-full max-h-[94dvh] sm:max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden"
+        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-6xl w-full max-h-[88svh] sm:max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
@@ -424,17 +468,17 @@ export default function AdminCatalogModal() {
 
         {/* Tab Navigation (Mobile Horizontal Scroll + Quick Add Button) */}
         <div className="flex-shrink-0 px-3 sm:px-6 border-b border-brand-border bg-brand-dark/90 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1 sm:gap-3 overflow-x-auto scrollbar-none flex-nowrap min-w-0">
+          <div className="flex items-center gap-1 sm:gap-2.5 overflow-x-auto scrollbar-none flex-nowrap min-w-0">
             <button
-              onClick={() => setActiveTab('catalog')}
+              onClick={() => setActiveTab('dashboard')}
               className={`py-3 px-2.5 sm:px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-1.5 whitespace-nowrap flex-shrink-0 ${
-                activeTab === 'catalog' 
-                  ? 'border-amber-400 text-amber-400' 
+                activeTab === 'dashboard'
+                  ? 'border-amber-400 text-amber-400'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
-              <Package className="w-4 h-4" />
-              <span>Catalogue ({products.length})</span>
+              <LayoutDashboard className="w-4 h-4" />
+              <span>Dashboard</span>
             </button>
 
             <button
@@ -450,6 +494,30 @@ export default function AdminCatalogModal() {
             >
               <ShoppingBag className="w-4 h-4" />
               <span>Orders ({orders.length})</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('stock')}
+              className={`py-3 px-2.5 sm:px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-1.5 whitespace-nowrap flex-shrink-0 ${
+                activeTab === 'stock'
+                  ? 'border-amber-400 text-amber-400'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Boxes className="w-4 h-4" />
+              <span>Stock</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('catalog')}
+              className={`py-3 px-2.5 sm:px-3 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-1.5 whitespace-nowrap flex-shrink-0 ${
+                activeTab === 'catalog' 
+                  ? 'border-amber-400 text-amber-400' 
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Package className="w-4 h-4" />
+              <span>Catalogue ({products.length})</span>
             </button>
 
             <button
@@ -493,13 +561,13 @@ export default function AdminCatalogModal() {
             )}
           </div>
 
-          {activeTab === 'catalog' && (
+          {(activeTab === 'catalog' || activeTab === 'dashboard' || activeTab === 'stock') && (
             <button
               onClick={handleOpenAddForm}
               className="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-yellow-400 hover:to-amber-300 transition-all flex items-center gap-1 shadow-md flex-shrink-0"
             >
               <Plus className="w-4 h-4" />
-              <span>Add Item</span>
+              <span className="hidden xs:inline">Add Item</span>
             </button>
           )}
         </div>
@@ -545,6 +613,54 @@ export default function AdminCatalogModal() {
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-6"
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
+          {/* TAB 0: ADMIN EXECUTIVE DASHBOARD */}
+          {activeTab === 'dashboard' && (
+            <AdminDashboardTab
+              products={products}
+              orders={orders}
+              merchantUpiId={merchantUpiId}
+              savedUpiIds={savedUpiIds}
+              merchantName={merchantName}
+              phoneEmailClientId={phoneEmailClientId}
+              updateStoreSettings={updateStoreSettings}
+              updateProductStock={updateProductStock}
+              updateOrderStatus={updateOrderStatus}
+              onNavigateTab={(tab) => {
+                setActiveTab(tab);
+                if (tab === 'orders') refreshOrders();
+              }}
+              onOpenStockFilter={(nextFilter) => {
+                setStockFilter(nextFilter || 'all');
+                setActiveTab('stock');
+              }}
+              onOpenOrderStatusFilter={(nextStatus) => {
+                setOrderStatusFilter(nextStatus || 'all');
+                setPaymentFilter('all');
+                setActiveTab('orders');
+                refreshOrders();
+              }}
+              onOpenAddForm={handleOpenAddForm}
+              onOpenEditProduct={handleOpenEditForm}
+              showSuccess={showSuccess}
+              showError={showError}
+            />
+          )}
+
+          {/* TAB 1B: FULL STOCK & INVENTORY CONSOLE */}
+          {activeTab === 'stock' && (
+            <AdminStockTab
+              products={products}
+              orders={orders}
+              stockFilter={stockFilter}
+              setStockFilter={setStockFilter}
+              updateProductStock={updateProductStock}
+              toggleProductPause={toggleProductPause}
+              onOpenEditProduct={handleOpenEditForm}
+              showSuccess={showSuccess}
+              showError={showError}
+            />
+          )}
+
           {/* TAB 1: CATALOGUE & INVENTORY MANAGEMENT */}
           {activeTab === 'catalog' && (() => {
             const orderedByProductId = {};
@@ -880,6 +996,23 @@ export default function AdminCatalogModal() {
               if (paymentFilter === 'pending' && isVerified) return false;
               if (paymentFilter === 'verified' && !isVerified) return false;
 
+              if (orderStatusFilter !== 'all') {
+                const st = (ord.status || '').toLowerCase();
+                if (orderStatusFilter === 'delivered' && !st.includes('delivered')) return false;
+                if (orderStatusFilter === 'outForDelivery' && !st.includes('out for delivery')) return false;
+                if (orderStatusFilter === 'dispatched' && !st.includes('dispatched')) return false;
+                if (orderStatusFilter === 'processing' && !st.includes('processing')) return false;
+                if (
+                  orderStatusFilter === 'awaiting' &&
+                  (st.includes('delivered') ||
+                    st.includes('out for delivery') ||
+                    st.includes('dispatched') ||
+                    st.includes('processing'))
+                ) {
+                  return false;
+                }
+              }
+
               if (!orderSearch.trim()) return true;
               const q = orderSearch.toLowerCase();
               return (
@@ -889,6 +1022,47 @@ export default function AdminCatalogModal() {
                 (ord.paymentDetails?.utrNumber || '').toLowerCase().includes(q)
               );
             });
+
+            const exportOrdersCsv = () => {
+              const headers = [
+                'Order #',
+                'Date',
+                'Customer Name',
+                'Phone',
+                'City',
+                'Pincode',
+                'Items Count',
+                'Total (INR)',
+                'Payment Status',
+                'Order Status',
+                'UTR Ref',
+                'Receiving UPI'
+              ];
+              const rows = filteredOrders.map((o) =>
+                [
+                  o.orderNumber,
+                  `"${new Date(o.date).toLocaleString('en-IN')}"`,
+                  `"${String(o.customer?.name || '').replace(/"/g, '""')}"`,
+                  o.customer?.phone || '',
+                  `"${String(o.customer?.city || '').replace(/"/g, '""')}"`,
+                  o.customer?.pincode || '',
+                  (o.items || []).reduce((s, it) => s + (Number(it.quantity) || 1), 0),
+                  o.finalTotal || 0,
+                  `"${String(o.paymentStatus || '').replace(/"/g, '""')}"`,
+                  `"${String(o.status || '').replace(/"/g, '""')}"`,
+                  o.paymentDetails?.utrNumber || '',
+                  o.paymentDetails?.merchantUpiId || merchantUpiId
+                ].join(',')
+              );
+              const csv = [headers.join(','), ...rows].join('\n');
+              const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `hsw-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+            };
 
             return (
               <div className="space-y-4">
@@ -946,8 +1120,8 @@ export default function AdminCatalogModal() {
                   </button>
                 </div>
 
-                {/* Search & Payment Filter Bar */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                {/* Search, Status Filter & CSV Export Bar */}
+                <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
                   <div className="relative flex-1">
                     <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
                     <input
@@ -958,25 +1132,49 @@ export default function AdminCatalogModal() {
                       className="w-full pl-9 pr-3 py-2 bg-brand-dark border border-brand-border rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
                     />
                   </div>
-                  <div className="flex items-center gap-1.5 bg-brand-dark p-1 rounded-xl border border-brand-border text-[11px]">
-                    {[
-                      { id: 'all', label: 'All' },
-                      { id: 'pending', label: 'Pending Check' },
-                      { id: 'verified', label: 'Verified' }
-                    ].map(f => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => setPaymentFilter(f.id)}
-                        className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
-                          paymentFilter === f.id
-                            ? 'bg-amber-500 text-slate-950'
-                            : 'text-slate-400 hover:text-white'
-                        }`}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-1 bg-brand-dark p-1 rounded-xl border border-brand-border text-[11px]">
+                      {[
+                        { id: 'all', label: 'All' },
+                        { id: 'pending', label: 'Pending Check' },
+                        { id: 'verified', label: 'Verified' }
+                      ].map(f => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setPaymentFilter(f.id)}
+                          className={`px-2.5 py-1.5 rounded-lg font-bold transition-colors ${
+                            paymentFilter === f.id
+                              ? 'bg-amber-500 text-slate-950'
+                              : 'text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <select
+                      value={orderStatusFilter}
+                      onChange={(e) => setOrderStatusFilter(e.target.value)}
+                      className="px-2.5 py-2 bg-brand-dark border border-brand-border rounded-xl text-[11px] font-bold text-white focus:outline-none focus:border-amber-400"
+                    >
+                      <option value="all">Stage: All Orders</option>
+                      <option value="awaiting">Stage: Awaiting Check</option>
+                      <option value="processing">Stage: Processing</option>
+                      <option value="dispatched">Stage: Dispatched</option>
+                      <option value="outForDelivery">Stage: Out for Delivery</option>
+                      <option value="delivered">Stage: Delivered</option>
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={exportOrdersCsv}
+                      className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-[11px] font-bold flex items-center gap-1.5 shadow transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Export CSV</span>
+                    </button>
                   </div>
                 </div>
 
@@ -1531,34 +1729,125 @@ function checkBankCreditEmails() {
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
-                      Your Official Store UPI ID *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={upiInput}
-                      onChange={(e) => setUpiInput(e.target.value)}
-                      placeholder="e.g. 9416939441@ybl or yourname@okicici"
-                      className="w-full px-3.5 py-2.5 bg-brand-surface border border-amber-500/50 rounded-xl text-sm font-mono text-amber-300 focus:outline-none focus:border-amber-400"
-                    />
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      Check your GPay / PhonePe / Paytm / Bank app for your exact UPI ID so QR scans credit directly to you.
-                    </p>
-                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                    <div className="md:col-span-8 space-y-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                          Your Official Store UPI ID *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={upiInput}
+                          onChange={(e) => setUpiInput(e.target.value)}
+                          placeholder="e.g. 9416939441@ybl or yourname@okicici"
+                          className="w-full px-3.5 py-2.5 bg-brand-surface border border-amber-500/50 rounded-xl text-sm font-mono text-amber-300 focus:outline-none focus:border-amber-400"
+                        />
+                        <p className="text-[11px] text-slate-400 mt-1">
+                          All customer checkout QR codes &amp; &quot;Open UPI App&quot; buttons immediately route payments to this active UPI ID.
+                        </p>
+                      </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
-                      Display Business Name on UPI Apps
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={merchantNameInput}
-                      onChange={(e) => setMerchantNameInput(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-brand-surface border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-amber-400"
-                    />
+                      {/* Saved UPI Accounts Switcher */}
+                      {savedUpiIds.length > 0 && (
+                        <div className="p-3 bg-brand-surface/70 rounded-xl border border-brand-border space-y-2">
+                          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Saved UPI IDs (Tap to Switch Instantly)
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {savedUpiIds.map((upi) => {
+                              const isCurrent = upi.toLowerCase() === String(merchantUpiId || '').toLowerCase();
+                              return (
+                                <div
+                                  key={upi}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-mono ${
+                                    isCurrent
+                                      ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300 font-bold'
+                                      : 'bg-brand-dark border-brand-border text-slate-300'
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    disabled={isSavingSettings}
+                                    onClick={async () => {
+                                      setUpiInput(upi);
+                                      setIsSavingSettings(true);
+                                      try {
+                                        await updateStoreSettings(upi, merchantNameInput, phoneEmailInput);
+                                        showSuccess(`Switched active UPI ID to ${upi}`);
+                                      } catch (err) {
+                                        showError(err.message || 'Could not switch UPI ID.');
+                                      } finally {
+                                        setIsSavingSettings(false);
+                                      }
+                                    }}
+                                    className="hover:text-white"
+                                  >
+                                    {isCurrent ? `✓ ${upi}` : upi}
+                                  </button>
+                                  {!isCurrent && (
+                                    <button
+                                      type="button"
+                                      onClick={() => removeSavedUpi(upi).catch(err => showError(err.message))}
+                                      className="text-slate-500 hover:text-red-400 ml-0.5"
+                                      title="Remove saved UPI ID"
+                                    >
+                                      ×
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                          Display Business Name on UPI Apps
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={merchantNameInput}
+                          onChange={(e) => setMerchantNameInput(e.target.value)}
+                          className="w-full px-3.5 py-2.5 bg-brand-surface border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-amber-400"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Live UPI QR Preview & Test Deep Link */}
+                    <div className="md:col-span-4 p-3.5 bg-brand-surface border border-amber-500/35 rounded-2xl text-center space-y-2">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                        Live Customer QR Preview
+                      </p>
+                      {previewQrUrl ? (
+                        <img
+                          src={previewQrUrl}
+                          alt="Live UPI QR Preview"
+                          className="w-32 h-32 mx-auto rounded-xl bg-white p-1.5 shadow"
+                        />
+                      ) : (
+                        <div className="w-32 h-32 mx-auto rounded-xl bg-slate-900 border border-brand-border flex items-center justify-center text-[11px] text-slate-500 px-2">
+                          Enter valid UPI ID
+                        </div>
+                      )}
+                      {upiInput && upiInput.includes('@') && (
+                        <a
+                          href={`upi://pay?${new URLSearchParams({
+                            pa: upiInput.trim(),
+                            pn: (merchantNameInput || 'Haryana Sports Wear').trim(),
+                            am: '1.00',
+                            cu: 'INR',
+                            tn: 'HSW UPI Test'
+                          }).toString().replace(/\+/g, '%20')}`}
+                          className="w-full py-2 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold text-[11px] flex items-center justify-center gap-1.5 transition-colors"
+                        >
+                          <Smartphone className="w-3.5 h-3.5" />
+                          <span>Test ₹1 UPI Link</span>
+                        </a>
+                      )}
+                    </div>
                   </div>
 
                   <div className="pt-3 border-t border-brand-border/60">

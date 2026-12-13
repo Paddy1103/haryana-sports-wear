@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1324" />
+    <title>Offline | Haryana Sports Wear</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        background: radial-gradient(circle at top, #13213f 0%, #0b1324 70%);
+        color: #f8fafc;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .card {
+        width: 100%;
+        max-width: 420px;
+        background: rgba(15, 23, 42, 0.9);
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        border-radius: 20px;
+        padding: 28px 24px;
+        text-align: center;
+        box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+      }
+      .tricolour {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        height: 4px;
+        border-radius: 999px;
+        overflow: hidden;
+        margin-bottom: 20px;
+      }
+      .logo {
+        width: 84px;
+        height: 84px;
+        border-radius: 999px;
+        border: 2px solid #f59e0b;
+        object-fit: cover;
+        margin: 0 auto 14px;
+        display: block;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      p {
+        margin: 0 0 18px;
+        font-size: 14px;
+        line-height: 1.55;
+        color: #cbd5e1;
+      }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 12px 16px;
+        border-radius: 12px;
+        font-size: 14px;
+        font-weight: 700;
+        text-decoration: none;
+        cursor: pointer;
+        border: none;
+      }
+      .btn-primary {
+        background: #f59e0b;
+        color: #0b1324;
+      }
+      .btn-whatsapp {
+        background: #059669;
+        color: #ffffff;
+      }
+      .meta {
+        margin-top: 18px;
+        padding-top: 14px;
+        border-top: 1px solid rgba(148, 163, 184, 0.2);
+        font-size: 12px;
+        color: #94a3b8;
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="tricolour" aria-hidden="true">
+        <div style="background:#FF9933"></div>
+        <div style="background:#FFFFFF"></div>
+        <div style="background:#138808"></div>
+      </div>
+      <img src="/icons/icon-192x192.png" alt="Haryana Sports Wear Logo" class="logo" />
+      <h1>You Are Offline</h1>
+      <p>
+        Internet connection is currently unavailable. Please reconnect to browse the live
+        Haryana Sports Wear catalogue, verify OTP, or place a UPI order.
+      </p>
+      <div class="actions">
+        <button type="button" class="btn btn-primary" onclick="window.location.reload()">
+          Retry Connection
+        </button>
+        <a
+          href="https://wa.me/919416939441?text=Hello%20Haryana%20Sports%20Wear,%20I%20have%20an%20inquiry"
+          class="btn btn-whatsapp"
+        >
+          Contact Store on WhatsApp (+91 94169 39441)
+        </a>
+      </div>
+      <div class="meta">
+        <strong>Haryana Sports Wear</strong><br />
+        Guard room, Near Halwara Airforce station, Ludhiana, Punjab - 141106
+      </div>
+    </main>
+  </body>
+</html>
