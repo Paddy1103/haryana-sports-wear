@@ -120,6 +120,8 @@ export default function AdminCatalogModal() {
   const [errorMessage, setErrorMessage] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [uploadImageProgress, setUploadImageProgress] = useState('');
+  const [extraImageUrlInput, setExtraImageUrlInput] = useState('');
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [imageUploadSource, setImageUploadSource] = useState('file'); // 'file' or 'url'
@@ -203,6 +205,7 @@ export default function AdminCatalogModal() {
     lowStockThreshold: 5,
     badge: 'Popular',
     image: PRESET_IMAGES[0].url,
+    images: [PRESET_IMAGES[0].url],
     videoUrl: PRESET_VIDEOS[0].url,
     sizes: ['M', 'L', 'XL'],
     colors: [
@@ -238,6 +241,12 @@ export default function AdminCatalogModal() {
     setEditingId(prod.id);
     setErrorMessage('');
     const primaryImage = prod.image || PRESET_IMAGES[0].url;
+    const existingImages = Array.from(
+      new Set([
+        primaryImage,
+        ...(Array.isArray(prod.images) ? prod.images.filter(Boolean) : [])
+      ].filter(Boolean))
+    );
     const existingColors = Array.isArray(prod.colors) && prod.colors.length > 0
       ? prod.colors.map((c, idx) => (idx === 0 ? { ...c, image: c.image || primaryImage } : c))
       : [{ name: 'Standard', hex: '#334155', image: primaryImage }];
@@ -254,12 +263,14 @@ export default function AdminCatalogModal() {
       lowStockThreshold: prod.lowStockThreshold ?? 5,
       badge: prod.badge || 'Featured',
       image: primaryImage,
+      images: existingImages,
       videoUrl: prod.videoUrl || '',
       sizes: prod.sizes || ['M', 'L', 'XL'],
       colors: existingColors,
       features: prod.features || ['Premium fabric', 'Quality tested'],
       description: prod.description || ''
     });
+    setExtraImageUrlInput('');
     setActiveTab('form');
   };
 
@@ -274,37 +285,113 @@ export default function AdminCatalogModal() {
   };
 
   const updatePrimaryImage = (newUrl) => {
+    const clean = String(newUrl || '').trim();
     setFormData(prev => {
+      const rest = (prev.images || []).filter(u => u && u !== clean && u !== prev.image);
+      const nextImages = clean ? [clean, ...rest] : rest;
       const updatedColors = Array.isArray(prev.colors) && prev.colors.length > 0
-        ? prev.colors.map((c, idx) => (idx === 0 ? { ...c, image: newUrl } : c))
-        : [{ name: 'Standard', hex: '#334155', image: newUrl }];
+        ? prev.colors.map((c, idx) => (idx === 0 ? { ...c, image: clean } : c))
+        : [{ name: 'Standard', hex: '#334155', image: clean }];
       return {
         ...prev,
-        image: newUrl,
+        image: clean,
+        images: nextImages,
         colors: updatedColors
       };
     });
   };
 
-  // Image Upload from PC or Mobile
+  const addGalleryImages = (urlsToAdd, replaceUntouchedDefault = false) => {
+    const validUrls = (urlsToAdd || []).map(u => String(u || '').trim()).filter(Boolean);
+    if (validUrls.length === 0) return;
+
+    setFormData(prev => {
+      const currentImgs = Array.isArray(prev.images) ? prev.images.filter(Boolean) : [];
+      const isUntouchedDefault =
+        replaceUntouchedDefault &&
+        !editingId &&
+        currentImgs.length <= 1 &&
+        (currentImgs.length === 0 || currentImgs[0] === PRESET_IMAGES[0].url);
+
+      const merged = isUntouchedDefault
+        ? Array.from(new Set(validUrls))
+        : Array.from(new Set([...currentImgs, ...validUrls]));
+
+      const nextPrimary = merged[0] || prev.image;
+      const updatedColors = Array.isArray(prev.colors) && prev.colors.length > 0
+        ? prev.colors.map((c, idx) => (idx === 0 ? { ...c, image: nextPrimary } : c))
+        : [{ name: 'Standard', hex: '#334155', image: nextPrimary }];
+
+      return {
+        ...prev,
+        image: nextPrimary,
+        images: merged,
+        colors: updatedColors
+      };
+    });
+  };
+
+  const setGalleryImageAsMain = (targetUrl) => {
+    setFormData(prev => {
+      const nextImages = [targetUrl, ...(prev.images || []).filter(u => u && u !== targetUrl)];
+      const updatedColors = Array.isArray(prev.colors) && prev.colors.length > 0
+        ? prev.colors.map((c, idx) => (idx === 0 ? { ...c, image: targetUrl } : c))
+        : [{ name: 'Standard', hex: '#334155', image: targetUrl }];
+      return {
+        ...prev,
+        image: targetUrl,
+        images: nextImages,
+        colors: updatedColors
+      };
+    });
+  };
+
+  const removeGalleryImage = (targetUrl) => {
+    setFormData(prev => {
+      const nextImages = (prev.images || []).filter(u => u && u !== targetUrl);
+      if (nextImages.length === 0) return prev;
+      const nextPrimary = nextImages[0];
+      const updatedColors = Array.isArray(prev.colors) && prev.colors.length > 0
+        ? prev.colors.map((c, idx) => (idx === 0 ? { ...c, image: nextPrimary } : c))
+        : [{ name: 'Standard', hex: '#334155', image: nextPrimary }];
+      return {
+        ...prev,
+        image: nextPrimary,
+        images: nextImages,
+        colors: updatedColors
+      };
+    });
+  };
+
+  // Multi-Image Upload from PC or Mobile
   const handleImageFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
 
     setIsUploadingImage(true);
     setErrorMessage('');
+    const uploadedUrls = [];
     try {
-      const uploadedUrl = await uploadProductMedia(file, 'images');
-      updatePrimaryImage(uploadedUrl);
+      for (let i = 0; i < files.length; i++) {
+        setUploadImageProgress(`Uploading ${i + 1} of ${files.length}...`);
+        const uploadedUrl = await uploadProductMedia(files[i], 'images');
+        if (uploadedUrl) uploadedUrls.push(uploadedUrl);
+      }
+      addGalleryImages(uploadedUrls, true);
       showSuccess(
         storageMode === 'supabase'
-          ? 'Photo uploaded to Supabase Storage!'
-          : 'Image loaded from device (local demo mode).'
+          ? `Uploaded ${uploadedUrls.length} photo${uploadedUrls.length > 1 ? 's' : ''} to Supabase Storage!`
+          : `Loaded ${uploadedUrls.length} photo${uploadedUrls.length > 1 ? 's' : ''} from device (local demo mode).`
       );
     } catch (err) {
+      if (uploadedUrls.length > 0) {
+        addGalleryImages(uploadedUrls, true);
+      }
       showError(err.message || 'Image upload failed.');
     } finally {
       setIsUploadingImage(false);
+      setUploadImageProgress('');
+      e.target.value = '';
     }
   };
 
@@ -341,19 +428,29 @@ export default function AdminCatalogModal() {
       return;
     }
 
+    const cleanedImages = Array.from(
+      new Set([
+        ...(Array.isArray(formData.images) ? formData.images : []),
+        formData.image
+      ].map(u => String(u || '').trim()).filter(Boolean))
+    );
+    const mainImage = cleanedImages[0] || formData.image || PRESET_IMAGES[0].url;
+
     const cleanedColors = (formData.colors || [])
       .map((c, idx) => ({
         name: String(c?.name || '').trim() || (idx === 0 ? 'Standard' : ''),
         hex: c?.hex || '#1E293B',
-        image: String(c?.image || '').trim() || formData.image
+        image: String(c?.image || '').trim() || mainImage
       }))
       .filter((c) => Boolean(c.name));
 
     const payload = {
       ...formData,
+      image: mainImage,
+      images: cleanedImages.length > 0 ? cleanedImages : [mainImage],
       colors: cleanedColors.length > 0
         ? cleanedColors
-        : [{ name: 'Standard', hex: '#1E293B', image: formData.image }]
+        : [{ name: 'Standard', hex: '#1E293B', image: mainImage }]
     };
 
     setIsSaving(true);
@@ -2547,13 +2644,18 @@ function checkBankCreditEmails() {
                   </div>
                 </div>
 
-                {/* Media: Image Upload (PC / Mobile + URL) */}
+                {/* Media: Multi-Image Upload & Gallery (PC / Mobile + URL) */}
                 <div className="pt-2 border-t border-brand-border/40 space-y-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <h4 className="font-display font-bold text-sm text-white uppercase flex items-center gap-2">
-                      <ImageIcon className="w-4 h-4 text-brand-gold" />
-                      <span>Product Image (From Device or URL)</span>
-                    </h4>
+                    <div>
+                      <h4 className="font-display font-bold text-sm text-white uppercase flex items-center gap-2">
+                        <ImageIcon className="w-4 h-4 text-brand-gold" />
+                        <span>Product Photos ({(formData.images || []).length})</span>
+                      </h4>
+                      <p className="text-[11px] text-slate-400">
+                        Upload or add multiple product photos (front, back, fabric detail).
+                      </p>
+                    </div>
 
                     {/* Image Source Mode Toggle */}
                     <div className="flex items-center bg-slate-900 rounded-lg p-1 border border-brand-border text-[11px]">
@@ -2564,7 +2666,7 @@ function checkBankCreditEmails() {
                           imageUploadSource === 'file' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
                         }`}
                       >
-                        📁 Choose from PC / Mobile
+                        📁 Upload Photos
                       </button>
                       <button
                         type="button"
@@ -2573,7 +2675,7 @@ function checkBankCreditEmails() {
                           imageUploadSource === 'url' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
                         }`}
                       >
-                        🔗 Web Image URL
+                        🔗 Add Image URL
                       </button>
                     </div>
                   </div>
@@ -2584,13 +2686,14 @@ function checkBankCreditEmails() {
                         type="file"
                         ref={imageFileInputRef}
                         accept="image/*"
+                        multiple
                         onChange={handleImageFileChange}
                         className="hidden"
                       />
                       <div className="flex flex-col items-center justify-center">
                         <FileImage className="w-10 h-10 text-amber-400 mb-2" />
-                        <p className="text-xs font-bold text-white">Select Photo from your Phone or Computer</p>
-                        <p className="text-[11px] text-slate-400 mt-0.5">Supports JPG, PNG, WEBP from camera or gallery</p>
+                        <p className="text-xs font-bold text-white">Select 1 or Multiple Photos from Phone or Computer</p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">Supports JPG, PNG, WEBP — pick multiple photos at once or add more anytime</p>
                       </div>
 
                       <button
@@ -2600,42 +2703,124 @@ function checkBankCreditEmails() {
                         className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 mx-auto shadow-md disabled:opacity-50"
                       >
                         <Upload className="w-4 h-4" />
-                        <span>{isUploadingImage ? 'Uploading Photo...' : 'Browse / Take Photo'}</span>
+                        <span>{isUploadingImage ? (uploadImageProgress || 'Uploading Photos...') : 'Add / Upload Photos'}</span>
                       </button>
                     </div>
                   ) : (
-                    <div>
-                      <input
-                        type="url"
-                        value={formData.image}
-                        onChange={(e) => updatePrimaryImage(e.target.value)}
-                        placeholder="https://..."
-                        className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
-                        required
-                      />
+                    <div className="space-y-2.5">
+                      <div>
+                        <label className="text-[10px] font-bold uppercase text-slate-400 block mb-1">
+                          Main Photo URL *
+                        </label>
+                        <input
+                          type="url"
+                          value={formData.image}
+                          onChange={(e) => updatePrimaryImage(e.target.value)}
+                          placeholder="https://..."
+                          className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[10px] font-bold uppercase text-amber-300 block mb-1">
+                          Add Another Photo URL (Gallery)
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="url"
+                            value={extraImageUrlInput}
+                            onChange={(e) => setExtraImageUrlInput(e.target.value)}
+                            placeholder="Paste extra image URL https://..."
+                            className="flex-1 px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const url = extraImageUrlInput.trim();
+                              if (!url) return;
+                              addGalleryImages([url], false);
+                              setExtraImageUrlInput('');
+                            }}
+                            className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1 flex-shrink-0"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add Photo</span>
+                          </button>
+                        </div>
+                      </div>
+
                       <div className="flex items-center gap-2 mt-2 overflow-x-auto pb-1">
-                        <span className="text-[11px] text-slate-400 whitespace-nowrap">Sample Photos:</span>
+                        <span className="text-[11px] text-slate-400 whitespace-nowrap">Sample Photos (+ Add):</span>
                         {PRESET_IMAGES.map((p, idx) => (
                           <button
                             key={idx}
                             type="button"
-                            onClick={() => updatePrimaryImage(p.url)}
+                            onClick={() => addGalleryImages([p.url], false)}
                             className="text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded border border-brand-border whitespace-nowrap"
                           >
-                            {p.label}
+                            + {p.label}
                           </button>
                         ))}
                       </div>
                     </div>
                   )}
 
-                  {/* Image Preview */}
-                  {formData.image && (
-                    <div className="flex items-center gap-3 p-2 bg-slate-900 rounded-xl border border-brand-border">
-                      <img src={formData.image} alt="Preview" className="w-14 h-14 object-cover rounded-lg border border-brand-border" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-bold text-white">Current Image Preview</p>
-                        <p className="text-[10px] text-emerald-400 truncate">Ready to display on product card</p>
+                  {/* Multi-Image Gallery Preview & Reorder/Remove */}
+                  {(formData.images || []).length > 0 && (
+                    <div className="p-3 bg-slate-900 rounded-xl border border-brand-border space-y-2">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-bold text-white">
+                          Added Product Photos ({(formData.images || []).length})
+                        </span>
+                        <span className="text-slate-400">
+                          First photo is shown on storefront card
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                        {(formData.images || []).map((imgUrl, idx) => {
+                          const isMain = idx === 0;
+                          return (
+                            <div
+                              key={`${imgUrl}-${idx}`}
+                              className={`relative rounded-xl overflow-hidden border bg-brand-surface flex flex-col ${
+                                isMain ? 'border-amber-400 ring-2 ring-amber-500/30' : 'border-brand-border'
+                              }`}
+                            >
+                              <div className="relative aspect-square bg-slate-950">
+                                <img
+                                  src={imgUrl}
+                                  alt={`Product photo ${idx + 1}`}
+                                  className="w-full h-full object-cover"
+                                />
+                                {isMain && (
+                                  <span className="absolute top-1 left-1 bg-amber-500 text-slate-950 text-[9px] font-black uppercase px-1.5 py-0.5 rounded">
+                                    MAIN
+                                  </span>
+                                )}
+                                {(formData.images || []).length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => removeGalleryImage(imgUrl)}
+                                    className="absolute top-1 right-1 w-5 h-5 rounded-full bg-red-600/90 hover:bg-red-500 text-white text-xs font-bold flex items-center justify-center shadow"
+                                    title="Remove photo"
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </div>
+                              {!isMain && (
+                                <button
+                                  type="button"
+                                  onClick={() => setGalleryImageAsMain(imgUrl)}
+                                  className="w-full py-1 text-[10px] font-bold text-amber-300 hover:bg-amber-500 hover:text-slate-950 bg-brand-dark transition-colors"
+                                >
+                                  Set Main
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
