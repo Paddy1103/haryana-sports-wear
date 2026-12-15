@@ -119,6 +119,7 @@ export default function CheckoutModal() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [orderReceipt, setOrderReceipt] = useState(null);
   const [isInputFocused, setIsInputFocused] = useState(false);
+  const [selectedUpiApp, setSelectedUpiApp] = useState('');
 
   const dismissKeyboard = () => {
     try {
@@ -137,7 +138,7 @@ export default function CheckoutModal() {
     maximumFractionDigits: 2
   });
 
-  const upiIntentUrl = useMemo(() => {
+  const upiQueryString = useMemo(() => {
     const params = new URLSearchParams({
       pa: activeUpiId,
       pn: activeMerchantName,
@@ -145,8 +146,58 @@ export default function CheckoutModal() {
       cu: 'INR',
       tn: `Order ${draftOrderNumber}`
     });
-    return `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
+    return params.toString().replace(/\+/g, '%20');
   }, [activeUpiId, activeMerchantName, effectivePayable, draftOrderNumber]);
+
+  const upiIntentUrl = useMemo(() => `upi://pay?${upiQueryString}`, [upiQueryString]);
+
+  const upiApps = useMemo(() => ([
+    {
+      id: 'gpay',
+      name: 'Google Pay',
+      subtitle: 'GPay App',
+      short: 'G',
+      badgeClass: 'bg-blue-600 text-white',
+      borderClass: 'border-blue-500/40 hover:border-blue-400',
+      href: `tez://upi/pay?${upiQueryString}`
+    },
+    {
+      id: 'phonepe',
+      name: 'PhonePe',
+      subtitle: 'PhonePe App',
+      short: 'Pe',
+      badgeClass: 'bg-purple-600 text-white',
+      borderClass: 'border-purple-500/40 hover:border-purple-400',
+      href: `phonepe://pay?${upiQueryString}`
+    },
+    {
+      id: 'paytm',
+      name: 'Paytm',
+      subtitle: 'Paytm UPI',
+      short: 'Pay',
+      badgeClass: 'bg-sky-500 text-slate-950',
+      borderClass: 'border-sky-500/40 hover:border-sky-400',
+      href: `paytmmp://pay?${upiQueryString}`
+    },
+    {
+      id: 'bhim',
+      name: 'BHIM UPI',
+      subtitle: 'NPCI BHIM',
+      short: 'B',
+      badgeClass: 'bg-orange-500 text-white',
+      borderClass: 'border-orange-500/40 hover:border-orange-400',
+      href: `bhim://upi/pay?${upiQueryString}`
+    },
+    {
+      id: 'other',
+      name: 'Amazon / CRED / Bank',
+      subtitle: 'All Other UPI Apps',
+      short: 'UPI',
+      badgeClass: 'bg-emerald-600 text-white',
+      borderClass: 'border-emerald-500/40 hover:border-emerald-400',
+      href: upiIntentUrl
+    }
+  ]), [upiQueryString, upiIntentUrl]);
 
   useEffect(() => {
     if (!isCheckoutOpen || step !== 'payment') return;
@@ -688,12 +739,67 @@ export default function CheckoutModal() {
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 rounded-lg text-[11px] font-bold">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Advance Payment Required (UPI • 0% Extra Fee)</span>
+                  <span>0% Extra Fee • Instant UPI Payment</span>
                 </div>
-                <span className="text-[11px] text-slate-400">GPay • PhonePe • Paytm • BHIM</span>
+                <span className="text-[11px] text-amber-300 font-semibold">
+                  GPay • PhonePe • Paytm • BHIM • Amazon Pay • All Bank UPI
+                </span>
               </div>
 
-              <div className="flex flex-col sm:flex-row items-center gap-5">
+              {/* 1. DEDICATED BUTTONS FOR EVERY UPI APP */}
+              <div className="space-y-2.5">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-white flex items-center gap-1.5">
+                  <Smartphone className="w-4 h-4 text-amber-400" />
+                  <span>Select Your UPI App to Pay ₹{formattedPayable}</span>
+                </p>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {upiApps.map((app) => (
+                    <a
+                      key={app.id}
+                      href={app.href}
+                      onClick={() => setSelectedUpiApp(app.name)}
+                      className={`p-2.5 rounded-xl bg-brand-surface border ${app.borderClass} flex items-center gap-2.5 transition-all hover:bg-slate-800/80 active:scale-[0.98] shadow-sm`}
+                    >
+                      <span
+                        className={`w-9 h-9 rounded-xl ${app.badgeClass} font-display font-black text-xs flex items-center justify-center flex-shrink-0 shadow`}
+                      >
+                        {app.short}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-white truncate">{app.name}</p>
+                        <p className="text-[10px] text-slate-400 truncate">{app.subtitle}</p>
+                      </div>
+                    </a>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleCopyUpi();
+                      setSelectedUpiApp('Manual UPI / QR');
+                    }}
+                    className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/50 hover:bg-amber-500/25 flex items-center gap-2.5 text-left transition-all active:scale-[0.98]"
+                  >
+                    <span className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center flex-shrink-0 shadow">
+                      <QrCode className="w-5 h-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-amber-300 truncate">QR / Copy UPI</p>
+                      <p className="text-[10px] text-slate-300 truncate">Works in all apps</p>
+                    </div>
+                  </button>
+                </div>
+
+                {selectedUpiApp && (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 text-[11px] text-slate-200 leading-relaxed">
+                    <strong className="text-amber-300">Selected {selectedUpiApp}:</strong> If your UPI app shows a security or bank-limit message on direct link (happens on personal UPI IDs), simply tap <strong className="text-white">Copy UPI</strong> (<span className="font-mono text-amber-300">{activeUpiId}</span>) or <strong className="text-white">Save QR</strong> below and pay ₹{formattedPayable} inside <strong className="text-white">{selectedUpiApp}</strong>.
+                  </div>
+                )}
+              </div>
+
+              {/* 2. QR CODE + COPY UPI ID & AMOUNT */}
+              <div className="flex flex-col sm:flex-row items-center gap-5 pt-3 border-t border-brand-border/60">
                 {/* Scannable Live QR + Save to Gallery */}
                 <div className="flex flex-col items-center gap-2 flex-shrink-0">
                   <div className="p-3 bg-white rounded-2xl shadow-xl text-center">
@@ -726,11 +832,11 @@ export default function CheckoutModal() {
                   )}
                 </div>
 
-                {/* Copy UPI ID, Copy Amount & Optional App Intent */}
+                {/* Copy UPI ID & Copy Amount */}
                 <div className="flex-1 space-y-3 w-full">
                   <div>
                     <p className="text-[11px] text-slate-400 uppercase font-bold mb-1">
-                      Step 1: Copy UPI ID &amp; Exact Amount (Recommended on Phone)
+                      Official Store UPI ID (Copy &amp; Pay in Any App):
                     </p>
                     <div className="flex items-center gap-2 bg-brand-surface border border-amber-500/40 rounded-xl px-3 py-2">
                       <span className="text-xs sm:text-sm font-mono font-bold text-amber-300 truncate flex-1">
@@ -762,18 +868,13 @@ export default function CheckoutModal() {
                     </button>
                   </div>
 
-                  {/* Direct UPI Intent Button (Works for Merchant/Business UPIs) */}
-                  <a
-                    href={upiIntentUrl}
-                    className="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-amber-500/40 text-amber-300 font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-colors"
-                  >
-                    <Smartphone className="w-4 h-4" />
-                    <span>Open UPI App Directly • ₹{formattedPayable}</span>
-                  </a>
-
-                  <p className="text-[11px] text-slate-400 leading-relaxed">
-                    <strong className="text-amber-300">Note:</strong> GPay/PhonePe block direct app links for personal UPI IDs (&quot;security reasons&quot; / &quot;bank limit&quot;). If that happens, tap <strong className="text-white">Copy UPI</strong> or <strong className="text-white">Save QR</strong> and pay inside GPay, PhonePe, or Paytm, then enter your 12-digit UTR below.
-                  </p>
+                  <div className="p-2.5 rounded-xl bg-brand-surface/70 border border-brand-border/60 text-[11px] text-slate-300 space-y-1 leading-relaxed">
+                    <p><strong className="text-white">How to confirm:</strong></p>
+                    <p>1. Pay <strong className="text-emerald-300">₹{formattedPayable}</strong> via any UPI app above, QR scan, or Copy UPI ID.</p>
+                    <p>2. {autoSessionActive
+                      ? 'Return here for auto-detection, or enter your 12-digit UTR below to confirm instantly.'
+                      : 'Enter your 12-digit UTR / Ref No. below and tap Confirm Paid Order.'}</p>
+                  </div>
                 </div>
               </div>
 
