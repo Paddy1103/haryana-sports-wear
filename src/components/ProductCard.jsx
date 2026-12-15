@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Heart, ShoppingBag, Eye, Star, Check, Video, Zap } from 'lucide-react';
+import { Heart, ShoppingBag, Eye, Star, Check, Video, Zap, Images } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 
 export default function ProductCard({ product }) {
@@ -65,6 +65,12 @@ export default function ProductCard({ product }) {
           {product.discount && (
             <span className="bg-amber-400 text-slate-950 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md shadow">
               {product.discount}
+            </span>
+          )}
+          {product.images && product.images.length > 1 && (
+            <span className="bg-white/95 text-slate-900 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md shadow flex items-center gap-1 border border-stone-200">
+              <Images className="w-3 h-3 text-amber-600" />
+              <span>{product.images.length} Photos</span>
             </span>
           )}
           {product.videoUrl && (
