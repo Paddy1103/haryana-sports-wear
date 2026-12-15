@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { 
   Filter, 
   Flame, 
@@ -15,11 +15,16 @@ import {
   Plane,
   Anchor,
   Search,
-  X
+  X,
+  ChevronRight,
+  Sparkles,
+  ArrowDown
 } from 'lucide-react';
 import { CATEGORIES, SPORTS, PRODUCTS } from '../data/products';
 import ProductCard from './ProductCard';
 import { useCart } from '../context/CartContext';
+
+const POPULAR_SEARCHES = ['Air Force', 'Army', 'Navy', 'Tracksuit', 'PT', 'Jacket'];
 
 const CATEGORY_ICONS = {
   Flame,
@@ -35,7 +40,7 @@ const CATEGORY_ICONS = {
 };
 
 export default function ProductCatalog({ initialCategory = 'all' }) {
-  const { liveProducts, products, catalogSearch, setCatalogSearch } = useCart();
+  const { liveProducts, products, catalogSearch, setCatalogSearch, setQuickViewProduct } = useCart();
   const catalogProducts = liveProducts || (products || PRODUCTS).filter(p => !p.isPaused);
 
   const catalogMaxLimit = useMemo(() => {
@@ -50,6 +55,56 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
   const [maxPrice, setMaxPrice] = useState(4000);
   const [hasCustomMaxPrice, setHasCustomMaxPrice] = useState(false);
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
+  const [isSearchDropdownOpen, setIsSearchDropdownOpen] = useState(false);
+  const catalogSearchRef = useRef(null);
+  const gridRef = useRef(null);
+
+  useEffect(() => {
+    function handleOutside(e) {
+      if (catalogSearchRef.current && !catalogSearchRef.current.contains(e.target)) {
+        setIsSearchDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  const searchMatchesAllCategories = useMemo(() => {
+    const q = (catalogSearch || '').trim().toLowerCase();
+    if (!q) return [];
+    return catalogProducts.filter(product => {
+      const haystack = [
+        product.name,
+        product.tagline,
+        product.sport,
+        product.category,
+        product.description,
+        ...(product.sizes || []),
+        ...(product.colors || []).map(c => c.name)
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [catalogProducts, catalogSearch]);
+
+  const renderHighlighted = (text, query) => {
+    const str = String(text || '');
+    const q = String(query || '').trim();
+    if (!q) return str;
+    const idx = str.toLowerCase().indexOf(q.toLowerCase());
+    if (idx === -1) return str;
+    return (
+      <>
+        {str.slice(0, idx)}
+        <mark className="bg-amber-300/80 text-slate-950 rounded px-0.5 font-extrabold">
+          {str.slice(idx, idx + q.length)}
+        </mark>
+        {str.slice(idx + q.length)}
+      </>
+    );
+  };
 
   React.useEffect(() => {
     if (!hasCustomMaxPrice || maxPrice > catalogMaxLimit) {
@@ -163,28 +218,168 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
         </div>
       </div>
 
-      {/* Clear Product Search Bar (Always Visible on Mobile & Desktop) */}
-      <div className="mb-5">
+      {/* Clear Product Search Bar with Live Suggestions Dropdown */}
+      <div ref={catalogSearchRef} className="relative mb-5 z-20">
         <div className="relative flex items-center">
           <Search className="w-4 h-4 sm:w-5 sm:h-5 absolute left-4 text-amber-600 pointer-events-none" />
           <input
             type="text"
             value={catalogSearch}
-            onChange={(e) => setCatalogSearch(e.target.value)}
+            onFocus={() => setIsSearchDropdownOpen(true)}
+            onChange={(e) => {
+              setCatalogSearch(e.target.value);
+              setIsSearchDropdownOpen(true);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                setIsSearchDropdownOpen(false);
+                gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            }}
             placeholder="Search products by name, Air Force, Army, Navy, tracksuit, size..."
-            className="w-full pl-11 sm:pl-12 pr-10 py-3 sm:py-3.5 bg-white border border-stone-200 hover:border-amber-400 focus:border-amber-500 rounded-2xl text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30 shadow-sm transition-all"
+            className="w-full pl-11 sm:pl-12 pr-20 py-3 sm:py-3.5 bg-white border-2 border-stone-200 hover:border-amber-400 focus:border-amber-500 rounded-2xl text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30 shadow-sm transition-all"
           />
           {catalogSearch && (
-            <button
-              type="button"
-              onClick={() => setCatalogSearch('')}
-              className="absolute right-3 p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-stone-100 transition-colors"
-              aria-label="Clear product search"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="absolute right-3 flex items-center gap-1.5">
+              <span className="hidden sm:inline-block text-[11px] font-bold px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-300">
+                {searchMatchesAllCategories.length} found
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setCatalogSearch('');
+                  setIsSearchDropdownOpen(false);
+                }}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-stone-100 transition-colors"
+                aria-label="Clear product search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           )}
         </div>
+
+        {/* Live Search Suggestions & Instant Results Dropdown */}
+        {isSearchDropdownOpen && (
+          <div className="absolute left-0 right-0 top-full mt-2 bg-white border border-stone-200 rounded-2xl shadow-2xl overflow-hidden z-30">
+            {catalogSearch.trim() === '' ? (
+              <div className="p-3.5 space-y-3">
+                <div>
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1">
+                    <Sparkles className="w-3 h-3 text-amber-600" />
+                    <span>Popular Searches</span>
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {POPULAR_SEARCHES.map((term) => (
+                      <button
+                        key={term}
+                        type="button"
+                        onClick={() => {
+                          setCatalogSearch(term);
+                          setIsSearchDropdownOpen(true);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-amber-400 text-slate-800 hover:text-slate-950 text-xs font-bold border border-stone-200 transition-colors"
+                      >
+                        {term}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-stone-100">
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Quick Picks
+                  </p>
+                  <div className="divide-y divide-stone-100">
+                    {catalogProducts.slice(0, 4).map((prod) => (
+                      <button
+                        key={prod.id}
+                        type="button"
+                        onClick={() => {
+                          setQuickViewProduct(prod);
+                          setIsSearchDropdownOpen(false);
+                        }}
+                        className="w-full flex items-center gap-3 py-2 px-1.5 hover:bg-amber-50/70 rounded-xl text-left transition-colors"
+                      >
+                        <img src={prod.image} alt="" className="w-9 h-9 rounded-lg object-cover bg-stone-100 flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-bold text-slate-900 truncate">{prod.name}</p>
+                          <p className="text-[11px] text-slate-500 truncate">{prod.sport} • ₹{prod.price}</p>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-slate-400 flex-shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : searchMatchesAllCategories.length > 0 ? (
+              <div>
+                <div className="px-3.5 py-2.5 bg-amber-50 border-b border-amber-200/70 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-slate-800">
+                    Suggested Matches for &quot;<strong className="text-amber-800">{catalogSearch.trim()}</strong>&quot; ({searchMatchesAllCategories.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSearchDropdownOpen(false);
+                      gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                    className="text-[11px] font-extrabold text-amber-700 hover:text-amber-900 flex items-center gap-1 flex-shrink-0"
+                  >
+                    <span>See in Grid</span>
+                    <ArrowDown className="w-3 h-3" />
+                  </button>
+                </div>
+
+                <div className="divide-y divide-stone-100 max-h-72 overflow-y-auto">
+                  {searchMatchesAllCategories.slice(0, 6).map((prod) => (
+                    <button
+                      key={prod.id}
+                      type="button"
+                      onClick={() => {
+                        setQuickViewProduct(prod);
+                        setIsSearchDropdownOpen(false);
+                      }}
+                      className="w-full flex items-center gap-3 px-3.5 py-2.5 hover:bg-amber-50/80 text-left transition-colors"
+                    >
+                      <img src={prod.image} alt={prod.name} className="w-10 h-10 rounded-lg object-cover bg-stone-100 flex-shrink-0 border border-stone-200" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold text-slate-900 truncate">
+                          {renderHighlighted(prod.name, catalogSearch)}
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {renderHighlighted(prod.sport || prod.category, catalogSearch)} • <strong className="text-slate-900">₹{prod.price}</strong>
+                        </p>
+                      </div>
+                      <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded-lg flex-shrink-0">
+                        View
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="p-5 text-center space-y-2">
+                <p className="text-xs font-bold text-slate-800">
+                  No products found matching &quot;{catalogSearch.trim()}&quot;
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Try searching Air Force, Army, Navy, Tracksuit, or PT.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCatalogSearch('');
+                    setIsSearchDropdownOpen(false);
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-[#0b1324] text-amber-300 text-xs font-bold"
+                >
+                  Clear Search &amp; Show All
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Category Pills Bar */}
@@ -283,8 +478,39 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
         </div>
       </div>
 
+      {/* Active Search Result Banner */}
+      {catalogSearch.trim() !== '' && (
+        <div className="mb-4 p-3 rounded-2xl bg-amber-50 border border-amber-300/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-slate-800">
+            <Search className="w-4 h-4 text-amber-700 flex-shrink-0" />
+            <span>
+              Search results for <strong>&quot;{catalogSearch.trim()}&quot;</strong>:{' '}
+              <strong className="text-emerald-700">{filteredProducts.length} item(s)</strong> shown below
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {selectedCategory !== 'all' && searchMatchesAllCategories.length > filteredProducts.length && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('all')}
+                className="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px]"
+              >
+                Search All Categories ({searchMatchesAllCategories.length})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setCatalogSearch('')}
+              className="px-2.5 py-1 rounded-lg bg-white border border-stone-300 text-slate-700 hover:text-slate-950 font-bold text-[11px]"
+            >
+              Clear Search
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Counter Bar */}
-      <div className="flex items-center justify-between mb-6 text-xs text-slate-600">
+      <div ref={gridRef} className="flex items-center justify-between mb-6 text-xs text-slate-600 scroll-mt-24">
         <div>
           Showing <span className="font-bold text-slate-950">{filteredProducts.length}</span> of{' '}
           <span className="font-bold text-slate-950">{catalogProducts.length}</span> items

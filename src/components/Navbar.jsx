@@ -87,12 +87,24 @@ export default function Navbar({ onNavigate, activeSection }) {
   }, [isMobileSearchOpen]);
 
   const catalogProducts = liveProducts || (products || []).filter(p => !p.isPaused);
-  const searchResults = searchQuery.trim() === '' ? [] : catalogProducts.filter(p => 
-    p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (p.category && p.category.toLowerCase().includes(searchQuery.toLowerCase())) ||
-    (p.sport && p.sport.toLowerCase().includes(searchQuery.toLowerCase())) ||
-    (p.description && p.description.toLowerCase().includes(searchQuery.toLowerCase()))
-  ).slice(0, 5);
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+  const allSearchMatches = trimmedQuery === '' ? [] : catalogProducts.filter(p => {
+    const haystack = [
+      p.name,
+      p.tagline,
+      p.category,
+      p.sport,
+      p.description,
+      ...(p.sizes || []),
+      ...(p.colors || []).map(c => c.name)
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(trimmedQuery);
+  });
+  const searchResults = allSearchMatches.slice(0, 5);
+  const NAVBAR_POPULAR_SEARCHES = ['Air Force', 'Army', 'Navy', 'Tracksuit', 'PT'];
 
   const handleSelectSearchResult = (product) => {
     setQuickViewProduct(product);
@@ -206,31 +218,82 @@ export default function Navbar({ onNavigate, activeSection }) {
                 </div>
 
                 {/* Search Dropdown Results */}
-                {isSearchOpen && searchResults.length > 0 && (
-                  <div className="absolute top-full left-0 right-0 mt-2 bg-brand-card border border-brand-border rounded-xl shadow-2xl overflow-hidden z-50 animate-fadeIn">
-                    <div className="p-2 border-b border-brand-border text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                      Matching Products ({searchResults.length})
-                    </div>
-                    <div className="divide-y divide-brand-border/40">
-                      {searchResults.map(prod => (
-                        <div
-                          key={prod.id}
-                          onClick={() => handleSelectSearchResult(prod)}
-                          className="flex items-center gap-3 p-2.5 hover:bg-slate-800/60 cursor-pointer transition-colors"
-                        >
-                          <img 
-                            src={prod.image} 
-                            alt={prod.name} 
-                            className="w-10 h-10 object-cover rounded-lg flex-shrink-0 bg-slate-900"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-semibold text-white truncate">{prod.name}</p>
-                            <p className="text-[11px] text-brand-gold font-bold">₹{prod.price} <span className="text-slate-500 line-through text-[10px]">₹{prod.originalPrice}</span></p>
-                          </div>
-                          <ChevronRight className="w-4 h-4 text-slate-500" />
+                {isSearchOpen && (
+                  <div className="absolute top-full left-0 right-0 mt-2 bg-brand-card border border-brand-border rounded-xl shadow-2xl overflow-hidden z-50">
+                    {trimmedQuery === '' ? (
+                      <div className="p-3 space-y-2">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Suggested Searches
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {NAVBAR_POPULAR_SEARCHES.map(term => (
+                            <button
+                              key={term}
+                              type="button"
+                              onClick={() => {
+                                setSearchQuery(term);
+                                setCatalogSearch(term);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-amber-500 text-slate-200 hover:text-slate-950 text-[11px] font-bold border border-brand-border transition-colors"
+                            >
+                              {term}
+                            </button>
+                          ))}
                         </div>
-                      ))}
-                    </div>
+                      </div>
+                    ) : searchResults.length > 0 ? (
+                      <>
+                        <div className="p-2 border-b border-brand-border text-[11px] font-semibold text-amber-300 uppercase tracking-wider flex items-center justify-between">
+                          <span>Matches ({allSearchMatches.length})</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsSearchOpen(false);
+                              onNavigate('catalog');
+                            }}
+                            className="text-[10px] underline text-slate-300 hover:text-white normal-case"
+                          >
+                            View all in Catalogue
+                          </button>
+                        </div>
+                        <div className="divide-y divide-brand-border/40">
+                          {searchResults.map(prod => (
+                            <div
+                              key={prod.id}
+                              onClick={() => handleSelectSearchResult(prod)}
+                              className="flex items-center gap-3 p-2.5 hover:bg-slate-800/60 cursor-pointer transition-colors"
+                            >
+                              <img 
+                                src={prod.image} 
+                                alt={prod.name} 
+                                className="w-10 h-10 object-cover rounded-lg flex-shrink-0 bg-slate-900"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-semibold text-white truncate">{prod.name}</p>
+                                <p className="text-[11px] text-brand-gold font-bold">₹{prod.price} <span className="text-slate-500 line-through text-[10px]">₹{prod.originalPrice}</span></p>
+                              </div>
+                              <ChevronRight className="w-4 h-4 text-slate-500" />
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="p-4 text-center space-y-2">
+                        <p className="text-xs text-slate-300 font-semibold">
+                          No products matched &quot;{searchQuery.trim()}&quot;
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchQuery('');
+                            setCatalogSearch('');
+                          }}
+                          className="px-3 py-1 rounded-lg bg-amber-500 text-slate-950 text-[11px] font-bold"
+                        >
+                          Clear Search
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -469,7 +532,10 @@ export default function Navbar({ onNavigate, activeSection }) {
               />
               {searchQuery ? (
                 <button 
-                  onClick={() => setSearchQuery('')}
+                  onClick={() => {
+                    setSearchQuery('');
+                    setCatalogSearch('');
+                  }}
                   className="absolute right-3 top-2.5 text-slate-400 hover:text-white text-xs"
                 >
                   ✕
@@ -484,11 +550,38 @@ export default function Navbar({ onNavigate, activeSection }) {
               )}
             </div>
 
-            {/* Mobile Search Results */}
-            {searchResults.length > 0 && (
+            {/* Mobile Search Suggestions & Results */}
+            {trimmedQuery === '' ? (
+              <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-bold uppercase text-slate-400 mr-1">Try:</span>
+                {NAVBAR_POPULAR_SEARCHES.map(term => (
+                  <button
+                    key={term}
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery(term);
+                      setCatalogSearch(term);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-brand-dark border border-brand-border text-[11px] font-bold text-amber-300"
+                  >
+                    {term}
+                  </button>
+                ))}
+              </div>
+            ) : searchResults.length > 0 ? (
               <div className="mt-2 bg-brand-card border border-brand-border rounded-xl shadow-2xl overflow-hidden divide-y divide-brand-border/40">
-                <div className="p-2 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                  Matching Products ({searchResults.length})
+                <div className="p-2 flex items-center justify-between text-[10px] font-semibold text-amber-300 uppercase tracking-wider">
+                  <span>Matching Products ({allSearchMatches.length})</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileSearchOpen(false);
+                      onNavigate('catalog');
+                    }}
+                    className="underline text-white normal-case font-bold"
+                  >
+                    Show All in Grid ↓
+                  </button>
                 </div>
                 {searchResults.map(prod => (
                   <div
@@ -510,6 +603,20 @@ export default function Navbar({ onNavigate, activeSection }) {
                     <ChevronRight className="w-4 h-4 text-slate-500" />
                   </div>
                 ))}
+              </div>
+            ) : (
+              <div className="mt-2 p-3 bg-brand-card border border-brand-border rounded-xl text-center text-xs text-slate-300">
+                No products matched &quot;{searchQuery.trim()}&quot;.{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setCatalogSearch('');
+                  }}
+                  className="text-amber-400 font-bold underline ml-1"
+                >
+                  Clear
+                </button>
               </div>
             )}
           </div>
@@ -560,15 +667,57 @@ export default function Navbar({ onNavigate, activeSection }) {
             </div>
 
             {/* In-Drawer Search Box */}
-            <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search IAF jacket, PT kit, camo..."
-                className="w-full pl-9 pr-3 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-brand-gold"
-              />
+            <div className="space-y-2">
+              <div className="relative">
+                <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setCatalogSearch(e.target.value);
+                  }}
+                  placeholder="Search IAF jacket, PT kit, camo..."
+                  className="w-full pl-9 pr-8 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-brand-gold"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setCatalogSearch('');
+                    }}
+                    className="absolute right-3 top-2.5 text-slate-400 hover:text-white text-xs"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              {trimmedQuery !== '' && (
+                <div className="bg-brand-dark border border-brand-border rounded-xl overflow-hidden divide-y divide-brand-border/40">
+                  {searchResults.length > 0 ? (
+                    searchResults.map(prod => (
+                      <div
+                        key={prod.id}
+                        onClick={() => handleSelectSearchResult(prod)}
+                        className="flex items-center gap-2.5 p-2 hover:bg-slate-800/60 cursor-pointer"
+                      >
+                        <img src={prod.image} alt={prod.name} className="w-8 h-8 object-cover rounded-lg flex-shrink-0 bg-slate-900" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-semibold text-white truncate">{prod.name}</p>
+                          <p className="text-[11px] text-brand-gold font-bold">₹{prod.price}</p>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-slate-500" />
+                      </div>
+                    ))
+                  ) : (
+                    <p className="p-2.5 text-xs text-slate-400 text-center">
+                      No items matched &quot;{searchQuery.trim()}&quot;
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Category Quick Cards (2x2 Grid) */}
