@@ -72,7 +72,7 @@ export default function ProductQuickViewModal() {
     if (isOutOfStock) return;
     // Prompt login if not logged in (login after item selection), then immediately proceed to checkout
     requireAuth(() => {
-      addToCart(quickViewProduct, selectedSize, selectedColor, quantity);
+      addToCart(quickViewProduct, selectedSize, selectedColor, quantity, null, false);
       setQuickViewProduct(null);
       setIsCheckoutOpen(true);
     });

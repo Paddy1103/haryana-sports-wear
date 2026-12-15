@@ -56,24 +56,52 @@ export default function CheckoutModal() {
   } = useCart();
 
   const [step, setStep] = useState('shipping'); // 'shipping', 'payment', 'success'
-  const [formData, setFormData] = useState({
-    name: user?.name && user.name !== 'Customer' && user.name !== 'Store Admin' ? user.name : '',
-    phone: user?.phone ? `+91 ${user.phone}` : '',
-    email: '',
-    address: '',
-    pincode: '',
-    city: '',
-    state: ''
+  const [savedCustomer, setSavedCustomer] = useState(() => {
+    try {
+      const raw = localStorage.getItem('hsw_saved_customer');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [isEditingPhone, setIsEditingPhone] = useState(false);
+  const [formData, setFormData] = useState(() => {
+    let saved = null;
+    try {
+      const raw = localStorage.getItem('hsw_saved_customer');
+      saved = raw ? JSON.parse(raw) : null;
+    } catch {}
+    const validUserName = user?.name && user.name !== 'Customer' && user.name !== 'Store Admin' ? user.name : '';
+    const userPhoneDigits = String(user?.phone || '').replace(/[^0-9]/g, '').slice(-10);
+    const savedPhoneDigits = String(saved?.phone || '').replace(/[^0-9]/g, '').slice(-10);
+    const initialPhone = userPhoneDigits
+      ? `+91 ${userPhoneDigits}`
+      : savedPhoneDigits
+      ? `+91 ${savedPhoneDigits}`
+      : '';
+    return {
+      name: validUserName || saved?.name || '',
+      phone: initialPhone,
+      email: saved?.email || '',
+      address: saved?.address || '',
+      pincode: saved?.pincode || '',
+      city: saved?.city || '',
+      state: saved?.state || ''
+    };
   });
 
   useEffect(() => {
     if (user && user.isLoggedIn) {
       const validName = user.name && user.name !== 'Customer' && user.name !== 'Store Admin' ? user.name : '';
+      const cleanDigits = String(user.phone || '').replace(/[^0-9]/g, '').slice(-10);
       setFormData(prev => ({
         ...prev,
-        phone: prev.phone || (user.phone ? `+91 ${user.phone}` : ''),
+        phone: cleanDigits ? `+91 ${cleanDigits}` : prev.phone,
         name: prev.name || validName
       }));
+      if (cleanDigits) {
+        setIsEditingPhone(false);
+      }
     }
   }, [user]);
 
@@ -229,6 +257,12 @@ export default function CheckoutModal() {
     setPayableAmount(null);
     setAutoSessionActive(false);
 
+    try {
+      localStorage.setItem('hsw_saved_customer', JSON.stringify(formData));
+      setSavedCustomer(formData);
+      setIsEditingPhone(false);
+    } catch {}
+
     if (storageMode === 'supabase' && autoUpiEnabled) {
       setIsInitializingPayment(true);
       try {
@@ -341,13 +375,7 @@ export default function CheckoutModal() {
     setStep('shipping');
     setPayableAmount(null);
     setAutoSessionActive(false);
-    setFormData(prev => ({
-      ...prev,
-      address: '',
-      pincode: '',
-      city: '',
-      state: ''
-    }));
+    setIsEditingPhone(false);
     setUtrNumber('');
     setPayerUpiId('');
     setPaymentError('');
@@ -457,19 +485,48 @@ export default function CheckoutModal() {
 
               <div>
                 <label className="text-xs font-bold text-slate-300 block mb-1">Mobile / WhatsApp Number *</label>
-                <div className="relative">
-                  <Phone className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    enterKeyHint="next"
-                    required
-                    placeholder="e.g. 9416939441"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full pl-9 pr-3 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-brand-gold"
-                  />
-                </div>
+                {(() => {
+                  const hasLockedPhone =
+                    !isEditingPhone &&
+                    String(formData.phone || '').replace(/[^0-9]/g, '').length >= 10 &&
+                    (Boolean(user?.isLoggedIn && user?.phone) || Boolean(savedCustomer?.phone));
+
+                  if (hasLockedPhone) {
+                    return (
+                      <div className="flex items-center justify-between gap-2 px-3 py-2.5 bg-emerald-500/10 border border-emerald-500/40 rounded-xl">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                          <span className="text-sm font-mono font-bold text-emerald-300 truncate">
+                            {formData.phone}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingPhone(true)}
+                          className="text-[11px] font-bold text-amber-300 hover:text-amber-200 underline flex-shrink-0"
+                        >
+                          Change
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="relative">
+                      <Phone className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        enterKeyHint="next"
+                        required
+                        placeholder="e.g. 9416939441"
+                        value={formData.phone}
+                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                        className="w-full pl-9 pr-3 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-sm text-white focus:outline-none focus:border-brand-gold"
+                      />
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="sm:col-span-2">

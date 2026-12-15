@@ -883,7 +883,7 @@ export function CartProvider({ children }) {
   };
 
   // Cart Methods
-  const addToCart = (product, size, color, quantity = 1, customDetails = null) => {
+  const addToCart = (product, size, color, quantity = 1, customDetails = null, openDrawer = true) => {
     const isCustom = Boolean(customDetails) || String(product.id || '').startsWith('custom-');
     const availableStock = isCustom ? 999 : Number(product.stockQuantity ?? (product.inStock === false ? 0 : 25));
 
@@ -928,7 +928,9 @@ export function CartProvider({ children }) {
       }
     });
 
-    setIsCartOpen(true);
+    if (openDrawer) {
+      setIsCartOpen(true);
+    }
   };
 
   const removeFromCart = (itemKey) => {

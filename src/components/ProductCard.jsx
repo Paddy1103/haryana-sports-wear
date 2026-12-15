@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Heart, ShoppingBag, Eye, Star, Check, Video } from 'lucide-react';
+import { Heart, ShoppingBag, Eye, Star, Check, Video, Zap } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 
 export default function ProductCard({ product }) {
-  const { addToCart, toggleWishlist, isWishlisted, setQuickViewProduct } = useCart();
+  const { addToCart, toggleWishlist, isWishlisted, setQuickViewProduct, requireAuth, setIsCheckoutOpen } = useCart();
 
   const [selectedColor, setSelectedColor] = useState(product.colors?.[0] || null);
   const [selectedSize, setSelectedSize] = useState(product.sizes?.[0] || 'L');
@@ -27,6 +27,15 @@ export default function ProductCard({ product }) {
     addToCart(product, selectedSize, selectedColor, 1);
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 1500);
+  };
+
+  const handleDirectBuy = (e) => {
+    e.stopPropagation();
+    if (isOutOfStock) return;
+    requireAuth(() => {
+      addToCart(product, selectedSize, selectedColor, 1, null, false);
+      setIsCheckoutOpen(true);
+    });
   };
 
   return (
@@ -147,60 +156,104 @@ export default function ProductCard({ product }) {
           </div>
         )}
 
+        {/* Quick Size Selector on Card */}
+        {product.sizes && product.sizes.length > 0 && (
+          <div className="flex items-center gap-1 flex-wrap pt-0.5">
+            <span className="text-[10px] font-bold text-slate-400 mr-0.5">Size:</span>
+            {product.sizes.slice(0, 5).map((sz) => (
+              <button
+                key={sz}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedSize(sz);
+                }}
+                className={`px-1.5 py-0.5 rounded text-[10px] font-bold border transition-colors ${
+                  selectedSize === sz
+                    ? 'bg-[#0b1324] text-amber-300 border-[#0b1324]'
+                    : 'bg-stone-100 text-slate-600 border-stone-200 hover:border-amber-400'
+                }`}
+              >
+                {sz}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Price & Action Row */}
-        <div className="pt-2.5 border-t border-stone-200/80 flex items-center justify-between gap-2">
-          <div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-lg font-extrabold text-slate-950 font-display">
-                ₹{product.price.toLocaleString('en-IN')}
-              </span>
-              {product.originalPrice && (
-                <span className="text-xs text-slate-400 line-through">
-                  ₹{product.originalPrice.toLocaleString('en-IN')}
+        <div className="pt-2.5 border-t border-stone-200/80 space-y-2.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-lg font-extrabold text-slate-950 font-display">
+                  ₹{product.price.toLocaleString('en-IN')}
+                </span>
+                {product.originalPrice && (
+                  <span className="text-xs text-slate-400 line-through">
+                    ₹{product.originalPrice.toLocaleString('en-IN')}
+                  </span>
+                )}
+              </div>
+              {isOutOfStock ? (
+                <span className="text-[10px] text-red-600 font-bold block">
+                  Out of Stock
+                </span>
+              ) : isLowStock ? (
+                <span className="text-[10px] text-amber-700 font-bold block">
+                  Only {stockQty} left in stock!
+                </span>
+              ) : (
+                <span className="text-[10px] text-emerald-700 font-semibold block">
+                  In Stock • Ready to Dispatch
                 </span>
               )}
             </div>
-            {isOutOfStock ? (
-              <span className="text-[10px] text-red-600 font-bold block">
-                Out of Stock
-              </span>
-            ) : isLowStock ? (
-              <span className="text-[10px] text-amber-700 font-bold block">
-                Only {stockQty} left in stock!
-              </span>
-            ) : (
-              <span className="text-[10px] text-emerald-700 font-semibold block">
-                In Stock • Ready to Dispatch
-              </span>
-            )}
           </div>
 
-          <button
-            onClick={handleQuickAdd}
-            disabled={isOutOfStock}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm ${
-              isOutOfStock
-                ? 'bg-stone-100 text-slate-400 cursor-not-allowed border border-stone-200'
-                : isAdded
-                ? 'bg-emerald-600 text-white'
-                : 'bg-[#0b1324] hover:bg-amber-500 text-white hover:text-slate-950 active:scale-95'
-            }`}
-            title={isOutOfStock ? 'Currently out of stock' : 'Quick add to cart'}
-          >
-            {isOutOfStock ? (
-              <span className="text-[11px]">Sold Out</span>
-            ) : isAdded ? (
-              <>
-                <Check className="w-3.5 h-3.5" />
-                <span>Added</span>
-              </>
-            ) : (
-              <>
-                <ShoppingBag className="w-3.5 h-3.5" />
-                <span className="hidden xs:inline">Add</span>
-              </>
-            )}
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleQuickAdd}
+              disabled={isOutOfStock}
+              className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 border ${
+                isOutOfStock
+                  ? 'bg-stone-100 text-slate-400 cursor-not-allowed border-stone-200'
+                  : isAdded
+                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  : 'bg-stone-100 hover:bg-stone-200 text-slate-900 border-stone-300 active:scale-95'
+              }`}
+              title={isOutOfStock ? 'Currently out of stock' : 'Add to Kit Bag'}
+            >
+              {isOutOfStock ? (
+                <span className="text-[11px]">Sold Out</span>
+              ) : isAdded ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Added</span>
+                </>
+              ) : (
+                <>
+                  <ShoppingBag className="w-3.5 h-3.5" />
+                  <span>Add Bag</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDirectBuy}
+              disabled={isOutOfStock}
+              className={`py-2 px-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1 shadow-sm ${
+                isOutOfStock
+                  ? 'bg-stone-100 text-slate-400 cursor-not-allowed border border-stone-200'
+                  : 'bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 active:scale-95'
+              }`}
+              title={isOutOfStock ? 'Currently out of stock' : 'Buy this item directly'}
+            >
+              <Zap className="w-3.5 h-3.5 fill-slate-950" />
+              <span>Buy Now</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

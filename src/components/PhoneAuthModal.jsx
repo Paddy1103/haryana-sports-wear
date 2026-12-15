@@ -41,19 +41,18 @@ export default function PhoneAuthModal() {
   const cleanPhoneDigits = phone.replace(/[^0-9]/g, '').slice(-10);
   const activeClientId = String(phoneEmailClientId || '').trim();
   const showPhoneEmailWidget = !isAdminLogin && Boolean(activeClientId);
-  const directPhoneEmailMode = showPhoneEmailWidget && !otpOnceOnly;
   const shouldMountPhoneEmailWidget =
-    isAuthModalOpen && showPhoneEmailWidget && (directPhoneEmailMode || step === 'phone-email');
+    isAuthModalOpen && showPhoneEmailWidget && step === 'phone-email';
 
   useEffect(() => {
     if (isAuthModalOpen) {
-      setStep('phone');
+      setStep(showPhoneEmailWidget ? 'phone-email' : 'phone');
       setOtp('');
       setGeneratedOtpPreview('');
       setChallengeData(null);
       setError('');
     }
-  }, [isAuthModalOpen, authMode]);
+  }, [isAuthModalOpen, authMode, showPhoneEmailWidget]);
 
   useEffect(() => {
     if (!shouldMountPhoneEmailWidget) return;
@@ -339,17 +338,17 @@ export default function PhoneAuthModal() {
             </div>
           )}
 
-          {/* PURE USER LOGIN (Crisp, Clear, Login-Only) */}
-          {(directPhoneEmailMode || step === 'phone-email') ? (
+          {/* PURE USER LOGIN (Single mobile entry — no duplicate prompt) */}
+          {step === 'phone-email' && showPhoneEmailWidget ? (
             <div className="space-y-4">
               <div className="p-5 bg-slate-900 border border-slate-700 rounded-2xl text-center space-y-4">
                 <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 uppercase tracking-wider">
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{step === 'phone-email' ? 'First-Time Mobile Verification' : 'Login with Mobile OTP'}</span>
+                  <span>Quick Mobile Verification</span>
                 </div>
                 <p className="text-xs text-slate-200 leading-relaxed">
-                  {step === 'phone-email'
-                    ? 'Verify +91 ' + cleanPhoneDigits + ' once via SMS OTP — next time you can sign in without OTP.'
+                  {otpOnceOnly
+                    ? 'Enter your mobile number once to verify via SMS OTP — you will not be asked for your number again.'
                     : 'Tap below, enter your mobile number, and verify with the SMS OTP sent to your phone.'}
                 </p>
 
@@ -367,17 +366,19 @@ export default function PhoneAuthModal() {
                   </div>
                 )}
 
-                {step === 'phone-email' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStep('phone');
-                      setError('');
-                    }}
-                    className="text-xs text-slate-400 hover:text-white underline"
-                  >
-                    Use a different mobile number
-                  </button>
+                {otpOnceOnly && (
+                  <div className="pt-2 border-t border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStep('phone');
+                        setError('');
+                      }}
+                      className="text-xs font-semibold text-amber-300 hover:text-amber-200 underline"
+                    >
+                      Already verified before? Sign in without OTP
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -404,9 +405,23 @@ export default function PhoneAuthModal() {
                   />
                 </div>
                 {!isAdminLogin && otpOnceOnly && (
-                  <p className="text-[11px] text-emerald-400 mt-1.5 font-medium">
-                    Verified before? Just enter your number — no repeat OTP needed.
-                  </p>
+                  <div className="flex items-center justify-between gap-2 mt-1.5 flex-wrap">
+                    <p className="text-[11px] text-emerald-400 font-medium">
+                      Verified before? Enter your number — no repeat OTP needed.
+                    </p>
+                    {showPhoneEmailWidget && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStep('phone-email');
+                          setError('');
+                        }}
+                        className="text-[11px] font-bold text-amber-300 hover:underline"
+                      >
+                        New user? Use SMS OTP
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 
