@@ -48,6 +48,7 @@ export default function CheckoutModal() {
     placeOrder,
     acceptAutoVerifiedOrder,
     user,
+    updateUserName,
     sendOrderToWhatsApp,
     merchantUpiId,
     merchantName,
@@ -313,6 +314,10 @@ export default function CheckoutModal() {
       setSavedCustomer(formData);
       setIsEditingPhone(false);
     } catch {}
+
+    if (user?.isLoggedIn && formData.name?.trim() && (!user.name || user.name === 'Customer')) {
+      updateUserName?.(formData.name.trim());
+    }
 
     if (storageMode === 'supabase' && autoUpiEnabled) {
       setIsInitializingPayment(true);

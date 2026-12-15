@@ -114,7 +114,20 @@ export default async function handler(req, res) {
       }
 
       const peName = [peData.user_first_name, peData.user_last_name].filter(Boolean).join(' ').trim();
-      const displayName = name || peName || (role === 'admin' ? 'Store Admin' : 'Customer');
+      let existingRealName = '';
+      if (supabase && !name && !peName) {
+        try {
+          const { data: existingUser } = await supabase
+            .from('users')
+            .select('name')
+            .eq('phone', verifiedPhone)
+            .maybeSingle();
+          if (existingUser?.name && !['Customer', 'Store Admin'].includes(existingUser.name)) {
+            existingRealName = existingUser.name;
+          }
+        } catch {}
+      }
+      const displayName = name || peName || existingRealName || (role === 'admin' ? 'Store Admin' : 'Customer');
 
       if (supabase) {
         await supabase
@@ -145,6 +158,25 @@ export default async function handler(req, res) {
 
     if (cleanPhone.length !== 10) {
       return res.status(400).json({ ok: false, error: 'Please enter a valid 10-digit mobile number.' });
+    }
+
+    if (action === 'update-profile') {
+      if (!name) {
+        return res.status(400).json({ ok: false, error: 'Name is required.' });
+      }
+      if (supabase) {
+        await supabase
+          .from('users')
+          .upsert([{
+            phone: cleanPhone,
+            name: name.slice(0, 80),
+            role: role === 'admin' ? 'admin' : 'customer',
+            last_login: new Date().toISOString()
+          }], { onConflict: 'phone' })
+          .then(() => {})
+          .catch(() => {});
+      }
+      return res.status(200).json({ ok: true, name: name.slice(0, 80) });
     }
 
     // Returning verified customer check: skip repeat OTP if Admin enabled "OTP Only Once"
@@ -287,7 +319,21 @@ export default async function handler(req, res) {
         return res.status(401).json({ ok: false, error: 'Invalid or expired OTP code.' });
       }
 
-      const displayName = name || (role === 'admin' ? 'Store Admin' : 'Customer');
+      let existingRealName = '';
+      if (supabase && !name && role !== 'admin') {
+        try {
+          const { data: existingUser } = await supabase
+            .from('users')
+            .select('name')
+            .eq('phone', cleanPhone)
+            .maybeSingle();
+          if (existingUser?.name && !['Customer', 'Store Admin'].includes(existingUser.name)) {
+            existingRealName = existingUser.name;
+          }
+        } catch {}
+      }
+
+      const displayName = name || existingRealName || (role === 'admin' ? 'Store Admin' : 'Customer');
 
       if (supabase) {
         await supabase

@@ -19,7 +19,9 @@ import {
   Home,
   Layers,
   ArrowRight,
-  Truck
+  Truck,
+  Edit3,
+  Check
 } from 'lucide-react';
 import { useCart, OFFICIAL_PHONE, OFFICIAL_EMAIL } from '../context/CartContext';
 import { acquireBodyScrollLock } from '../utils/scrollLock';
@@ -35,6 +37,7 @@ export default function Navbar({ onNavigate, activeSection }) {
     liveProducts,
     products, 
     user, 
+    updateUserName,
     logout, 
     openAuthModal,
     isAdmin, 
@@ -45,6 +48,8 @@ export default function Navbar({ onNavigate, activeSection }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [isEditingNavName, setIsEditingNavName] = useState(false);
+  const [navNameInput, setNavNameInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchRef = useRef(null);
@@ -85,6 +90,27 @@ export default function Navbar({ onNavigate, activeSection }) {
       setTimeout(() => mobileSearchInputRef.current?.focus(), 100);
     }
   }, [isMobileSearchOpen]);
+
+  const rawUserName = String(user?.name || '').trim();
+  const hasRealUserName = Boolean(rawUserName && rawUserName !== 'Customer' && rawUserName !== 'Store Admin');
+  const displayUserName = hasRealUserName
+    ? rawUserName
+    : user?.phone
+    ? `+91 ${user.phone}`
+    : 'My Account';
+  const shortNavName = hasRealUserName
+    ? rawUserName.split(/\s+/)[0]
+    : user?.phone
+    ? `..${user.phone.slice(-4)}`
+    : 'Account';
+
+  const handleSaveNavName = (e) => {
+    e.preventDefault();
+    const cleaned = navNameInput.trim();
+    if (!cleaned) return;
+    updateUserName?.(cleaned);
+    setIsEditingNavName(false);
+  };
 
   const catalogProducts = liveProducts || (products || []).filter(p => !p.isPaused);
   const trimmedQuery = searchQuery.trim().toLowerCase();
@@ -341,20 +367,56 @@ export default function Navbar({ onNavigate, activeSection }) {
                 ) : user?.isLoggedIn ? (
                   <div className="relative">
                     <button
-                      onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                      className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 text-xs font-bold text-white bg-slate-800 hover:bg-slate-700 rounded-xl border border-brand-border transition-all"
+                      onClick={() => {
+                        setIsUserMenuOpen(!isUserMenuOpen);
+                        setIsEditingNavName(false);
+                      }}
+                      className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-bold text-white bg-slate-800 hover:bg-slate-700 rounded-xl border border-amber-500/40 transition-all max-w-[110px] sm:max-w-[170px]"
+                      title={displayUserName}
                     >
-                      <User className="w-3.5 h-3.5 text-amber-400" />
-                      <span className="hidden xl:inline max-w-[80px] truncate">{user.name}</span>
-                      <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded uppercase bg-slate-700 text-slate-300">
-                        User
-                      </span>
+                      <User className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+                      <span className="sm:hidden truncate">{shortNavName}</span>
+                      <span className="hidden sm:inline truncate">{displayUserName}</span>
                     </button>
                     {isUserMenuOpen && (
-                      <div className="absolute right-0 top-full mt-1 w-44 bg-[#0f172a] border border-brand-border rounded-xl shadow-2xl overflow-hidden z-50 animate-fadeIn">
-                        <div className="p-2.5 border-b border-brand-border/60 text-xs">
-                          <p className="font-bold text-white truncate">{user.name}</p>
+                      <div className="absolute right-0 top-full mt-1 w-56 bg-[#0f172a] border border-brand-border rounded-xl shadow-2xl overflow-hidden z-50">
+                        <div className="p-2.5 border-b border-brand-border/60 text-xs space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-bold text-white truncate">
+                              {hasRealUserName ? rawUserName : 'Customer Account'}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNavNameInput(hasRealUserName ? rawUserName : '');
+                                setIsEditingNavName(!isEditingNavName);
+                              }}
+                              className="text-[10px] font-bold text-amber-400 hover:text-amber-300 flex items-center gap-0.5 flex-shrink-0"
+                            >
+                              <Edit3 className="w-3 h-3" />
+                              <span>{hasRealUserName ? 'Edit' : 'Add Name'}</span>
+                            </button>
+                          </div>
                           <p className="text-[11px] text-amber-400 font-mono">+91 {user.phone}</p>
+                          {isEditingNavName && (
+                            <form onSubmit={handleSaveNavName} className="flex items-center gap-1 pt-1">
+                              <input
+                                type="text"
+                                value={navNameInput}
+                                onChange={(e) => setNavNameInput(e.target.value)}
+                                placeholder="Your full name"
+                                className="flex-1 min-w-0 px-2 py-1 bg-slate-900 border border-amber-500/50 rounded-lg text-xs text-white focus:outline-none"
+                                autoFocus
+                              />
+                              <button
+                                type="submit"
+                                className="p-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold flex-shrink-0"
+                                title="Save Name"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </button>
+                            </form>
+                          )}
                         </div>
                         <button
                           onClick={() => {
@@ -757,14 +819,48 @@ export default function Navbar({ onNavigate, activeSection }) {
               {user?.isLoggedIn ? (
                 <div className={`p-3 rounded-xl border space-y-2 ${isAdmin ? 'bg-red-950/40 border-red-500/50' : 'bg-brand-dark border-brand-border'}`}>
                   <div className="flex items-center justify-between text-xs gap-2">
-                    <div>
-                      <p className="font-bold text-white">{isAdmin ? 'You are logged in as Admin' : user.name}</p>
+                    <div className="min-w-0">
+                      <p className="font-bold text-white truncate">
+                        {isAdmin ? 'You are logged in as Admin' : hasRealUserName ? rawUserName : 'Customer Account'}
+                      </p>
                       <p className="text-[11px] text-amber-400 font-mono">+91 {user.phone}</p>
                     </div>
-                    <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded uppercase flex-shrink-0 ${isAdmin ? 'bg-red-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
-                      {isAdmin ? 'Admin' : 'Customer'}
-                    </span>
+                    {!isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNavNameInput(hasRealUserName ? rawUserName : '');
+                          setIsEditingNavName(!isEditingNavName);
+                        }}
+                        className="text-[10px] font-bold px-2 py-1 rounded bg-slate-800 text-amber-300 border border-brand-border flex items-center gap-1 flex-shrink-0"
+                      >
+                        <Edit3 className="w-3 h-3" />
+                        <span>{hasRealUserName ? 'Edit Name' : 'Add Name'}</span>
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded uppercase flex-shrink-0 bg-red-600 text-white">
+                        Admin
+                      </span>
+                    )}
                   </div>
+                  {!isAdmin && isEditingNavName && (
+                    <form onSubmit={handleSaveNavName} className="flex items-center gap-1.5 pt-1">
+                      <input
+                        type="text"
+                        value={navNameInput}
+                        onChange={(e) => setNavNameInput(e.target.value)}
+                        placeholder="Enter your full name"
+                        className="flex-1 min-w-0 px-2.5 py-1.5 bg-slate-900 border border-amber-500/50 rounded-lg text-xs text-white focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="px-2.5 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs flex-shrink-0"
+                      >
+                        Save
+                      </button>
+                    </form>
+                  )}
                   <div className="flex items-center gap-2 pt-2 border-t border-brand-border/60 flex-wrap">
                     <button
                       onClick={() => { setIsOrderTrackingOpen(true); setIsMobileMenuOpen(false); }}

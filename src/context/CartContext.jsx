@@ -604,9 +604,20 @@ export function CartProvider({ children }) {
     const cleanPhone = phone.replace(/[^0-9]/g, '');
     const isAdminUser = Boolean(asAdmin);
 
+    let resolvedName = String(name || '').trim();
+    if (!isAdminUser && (!resolvedName || resolvedName === 'Customer')) {
+      try {
+        const savedCust = JSON.parse(localStorage.getItem('hsw_saved_customer') || 'null');
+        const savedDigits = String(savedCust?.phone || '').replace(/[^0-9]/g, '').slice(-10);
+        if (savedCust?.name && (!savedDigits || savedDigits === cleanPhone.slice(-10))) {
+          resolvedName = String(savedCust.name).trim();
+        }
+      } catch {}
+    }
+
     const newUser = {
       phone: cleanPhone,
-      name: name || (isAdminUser ? 'Store Admin' : 'Customer'),
+      name: resolvedName || (isAdminUser ? 'Store Admin' : 'Customer'),
       role: isAdminUser ? 'admin' : 'customer',
       isLoggedIn: true,
       adminPin: isAdminUser ? adminPin : ''
@@ -637,6 +648,30 @@ export function CartProvider({ children }) {
     if (authCallback) {
       authCallback();
       setAuthCallback(null);
+    }
+  };
+
+  const updateUserName = async (nextName) => {
+    const cleanName = String(nextName || '').trim().slice(0, 80);
+    if (!cleanName) return;
+
+    setUser(prev => {
+      if (!prev?.isLoggedIn) return prev;
+      return { ...prev, name: cleanName };
+    });
+
+    const cleanPhone = String(user?.phone || '').replace(/[^0-9]/g, '').slice(-10);
+    if (storageMode === 'supabase' && cleanPhone.length === 10) {
+      fetch('/api/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update-profile',
+          phone: cleanPhone,
+          name: cleanName,
+          role: user?.role === 'admin' ? 'admin' : 'customer'
+        })
+      }).catch(() => {});
     }
   };
 
@@ -1235,6 +1270,7 @@ export function CartProvider({ children }) {
         // Phone Auth
         user,
         loginWithPhone,
+        updateUserName,
         logout,
         requireAuth,
         isAuthModalOpen,
