@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   X, 
   Star, 
@@ -11,6 +11,7 @@ import {
   ShoppingBag, 
   Sparkles,
   ChevronRight,
+  ChevronLeft,
   Video,
   Play
 } from 'lucide-react';
@@ -34,6 +35,15 @@ export default function ProductQuickViewModal() {
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [activeTab, setActiveTab] = useState('specs'); // 'specs', 'care', 'reviews'
   const [mediaMode, setMediaMode] = useState('photo'); // 'photo' or 'video'
+  const galleryRef = useRef(null);
+
+  const galleryImages = useMemo(() => {
+    if (!quickViewProduct) return [];
+    const colorImgs = (quickViewProduct.colors || []).map(c => c?.image).filter(Boolean);
+    return Array.from(
+      new Set([quickViewProduct.image, ...(quickViewProduct.images || []), ...colorImgs].filter(Boolean))
+    );
+  }, [quickViewProduct]);
 
   useEffect(() => {
     if (quickViewProduct) {
@@ -45,10 +55,27 @@ export default function ProductQuickViewModal() {
       setShowSizeGuide(false);
       setActiveTab('specs');
       setMediaMode('photo');
+      if (galleryRef.current) {
+        galleryRef.current.scrollTo({ left: 0, behavior: 'instant' });
+      }
     }
   }, [quickViewProduct]);
 
   if (!quickViewProduct || quickViewProduct.isPaused) return null;
+
+  const activePhotoIndex = Math.max(0, galleryImages.indexOf(activeImage));
+  const scrollToPhoto = (idx) => {
+    const clamped = Math.max(0, Math.min(galleryImages.length - 1, idx));
+    const targetUrl = galleryImages[clamped];
+    if (targetUrl) setActiveImage(targetUrl);
+    setMediaMode('photo');
+    requestAnimationFrame(() => {
+      const el = galleryRef.current;
+      if (el && el.clientWidth) {
+        el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' });
+      }
+    });
+  };
 
   const isFavorite = isWishlisted(quickViewProduct.id);
   const stockQty = Number(quickViewProduct.stockQuantity ?? (quickViewProduct.inStock === false ? 0 : 25));
@@ -58,7 +85,14 @@ export default function ProductQuickViewModal() {
 
   const handleColorChange = (col) => {
     setSelectedColor(col);
-    if (col.image) setActiveImage(col.image);
+    if (col.image) {
+      const matchIdx = galleryImages.indexOf(col.image);
+      if (matchIdx >= 0) {
+        scrollToPhoto(matchIdx);
+      } else {
+        setActiveImage(col.image);
+      }
+    }
     setMediaMode('photo');
   };
 
@@ -144,7 +178,7 @@ export default function ProductQuickViewModal() {
               </div>
             )}
 
-            {/* Main Media Display Box */}
+            {/* Main Media Display Box (Horizontal Swipeable Photo Carousel) */}
             <div className="relative aspect-[4/4.5] rounded-2xl overflow-hidden bg-black border border-brand-border flex items-center justify-center">
               {mediaMode === 'video' && quickViewProduct.videoUrl ? (
                 <video
@@ -154,6 +188,31 @@ export default function ProductQuickViewModal() {
                   playsInline
                   className="w-full h-full object-contain bg-black"
                 />
+              ) : galleryImages.length > 1 ? (
+                <div
+                  ref={galleryRef}
+                  onScroll={(e) => {
+                    const el = e.currentTarget;
+                    if (!el.clientWidth) return;
+                    const idx = Math.round(el.scrollLeft / el.clientWidth);
+                    const nextUrl = galleryImages[idx];
+                    if (nextUrl && nextUrl !== activeImage) {
+                      setActiveImage(nextUrl);
+                    }
+                  }}
+                  className="w-full h-full flex overflow-x-auto snap-x snap-mandatory scrollbar-none touch-pan-x"
+                  style={{ WebkitOverflowScrolling: 'touch' }}
+                >
+                  {galleryImages.map((imgUrl, idx) => (
+                    <div key={`${imgUrl}-${idx}`} className="w-full h-full flex-shrink-0 snap-center snap-always">
+                      <img
+                        src={imgUrl}
+                        alt={`${quickViewProduct.name} photo ${idx + 1}`}
+                        className="w-full h-full object-cover object-center"
+                      />
+                    </div>
+                  ))}
+                </div>
               ) : (
                 <img
                   src={activeImage}
@@ -173,17 +232,49 @@ export default function ProductQuickViewModal() {
                   {quickViewProduct.discount}
                 </span>
               )}
+
+              {/* Left/Right Arrows & Counter when browsing multiple photos */}
+              {mediaMode === 'photo' && galleryImages.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => scrollToPhoto(activePhotoIndex === 0 ? galleryImages.length - 1 : activePhotoIndex - 1)}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/60 hover:bg-black/85 text-white flex items-center justify-center shadow-lg border border-white/15"
+                    aria-label="Previous photo"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollToPhoto((activePhotoIndex + 1) % galleryImages.length)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/60 hover:bg-black/85 text-white flex items-center justify-center shadow-lg border border-white/15"
+                    aria-label="Next photo"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                  <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5 bg-black/55 px-2.5 py-1 rounded-full border border-white/10">
+                    {galleryImages.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => scrollToPhoto(idx)}
+                        className={`h-1.5 rounded-full transition-all ${
+                          idx === activePhotoIndex ? 'w-4 bg-amber-400' : 'w-1.5 bg-white/55'
+                        }`}
+                        aria-label={`Photo ${idx + 1}`}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Thumbnails */}
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
-              {quickViewProduct.images && quickViewProduct.images.length > 1 && quickViewProduct.images.map((img, idx) => (
+              {galleryImages.length > 1 && galleryImages.map((img, idx) => (
                 <button
-                  key={idx}
-                  onClick={() => {
-                    setActiveImage(img);
-                    setMediaMode('photo');
-                  }}
+                  key={`${img}-${idx}`}
+                  onClick={() => scrollToPhoto(idx)}
                   className={`w-14 h-14 rounded-xl overflow-hidden border-2 flex-shrink-0 transition-all ${
                     mediaMode === 'photo' && activeImage === img 
                       ? 'border-brand-gold scale-105 shadow-md' 
