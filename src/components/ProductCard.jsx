@@ -73,8 +73,8 @@ export default function ProductCard({ product }) {
               const idx = Math.round(el.scrollLeft / el.clientWidth);
               if (idx !== activePhotoIndex) setActivePhotoIndex(idx);
             }}
-            className="w-full h-full flex overflow-x-auto snap-x snap-mandatory scrollbar-none touch-pan-x"
-            style={{ WebkitOverflowScrolling: 'touch' }}
+            className="w-full h-full flex overflow-x-auto snap-x snap-mandatory scrollbar-none"
+            style={{ touchAction: 'pan-x pan-y', overscrollBehaviorX: 'contain', WebkitOverflowScrolling: 'touch' }}
           >
             {galleryImages.map((imgUrl, idx) => (
               <div key={`${imgUrl}-${idx}`} className="w-full h-full flex-shrink-0 snap-center snap-always">
@@ -82,7 +82,8 @@ export default function ProductCard({ product }) {
                   src={imgUrl}
                   alt={`${product.name} ${idx + 1}`}
                   loading={idx === 0 ? 'eager' : 'lazy'}
-                  className="w-full h-full object-cover object-center"
+                  draggable={false}
+                  className="w-full h-full object-cover object-center select-none"
                 />
               </div>
             ))}

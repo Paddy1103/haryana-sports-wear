@@ -200,15 +200,16 @@ export default function ProductQuickViewModal() {
                       setActiveImage(nextUrl);
                     }
                   }}
-                  className="w-full h-full flex overflow-x-auto snap-x snap-mandatory scrollbar-none touch-pan-x"
-                  style={{ WebkitOverflowScrolling: 'touch' }}
+                  className="w-full h-full flex overflow-x-auto snap-x snap-mandatory scrollbar-none"
+                  style={{ touchAction: 'pan-x pan-y', overscrollBehaviorX: 'contain', WebkitOverflowScrolling: 'touch' }}
                 >
                   {galleryImages.map((imgUrl, idx) => (
                     <div key={`${imgUrl}-${idx}`} className="w-full h-full flex-shrink-0 snap-center snap-always">
                       <img
                         src={imgUrl}
                         alt={`${quickViewProduct.name} photo ${idx + 1}`}
-                        className="w-full h-full object-cover object-center"
+                        draggable={false}
+                        className="w-full h-full object-cover object-center select-none"
                       />
                     </div>
                   ))}
