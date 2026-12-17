@@ -49,28 +49,28 @@ import AdminStockTab from './admin/AdminStockTab';
 const AVAILABLE_SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL', '28', '30', '32', '34', '36', '38', '40'];
 
 const PRESET_COLORS = [
-  { name: 'Air Force Navy', hex: '#1E293B' },
-  { name: 'Army Olive', hex: '#4B5320' },
+  { name: 'Midnight Navy', hex: '#1E293B' },
+  { name: 'Olive Green', hex: '#4B5320' },
   { name: 'Camo Green', hex: '#3F6212' },
-  { name: 'Tactical Black', hex: '#111827' },
+  { name: 'Charcoal Black', hex: '#111827' },
   { name: 'Khaki Sand', hex: '#C2B280' },
   { name: 'PT White', hex: '#F8FAFC' },
   { name: 'Sky Blue', hex: '#0284C7' },
   { name: 'Maroon', hex: '#7F1D1D' },
-  { name: 'Charcoal Grey', hex: '#475569' }
+  { name: 'Slate Grey', hex: '#475569' }
 ];
 
 const PRESET_IMAGES = [
-  { label: 'Air Force Overalls', url: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?w=800&auto=format&fit=crop&q=80' },
-  { label: 'Army Camo Combat', url: 'https://images.unsplash.com/photo-1579829366248-204fe8413f31?w=800&auto=format&fit=crop&q=80' },
-  { label: 'Navy Blue Uniform', url: 'https://images.unsplash.com/photo-1508974239320-0a029497e820?w=800&auto=format&fit=crop&q=80' },
+  { label: 'Jacket & Outerwear', url: 'https://images.unsplash.com/photo-1541872703-74c5e44368f9?w=800&auto=format&fit=crop&q=80' },
+  { label: 'Camo Sportswear', url: 'https://images.unsplash.com/photo-1579829366248-204fe8413f31?w=800&auto=format&fit=crop&q=80' },
+  { label: 'Athletic Singlet', url: 'https://images.unsplash.com/photo-1508974239320-0a029497e820?w=800&auto=format&fit=crop&q=80' },
   { label: 'Tracksuit & PT', url: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=800&auto=format&fit=crop&q=80' },
-  { label: 'Commando Apparel', url: 'https://images.unsplash.com/photo-1534367507873-d2d7e24c797f?w=800&auto=format&fit=crop&q=80' },
-  { label: 'Flight Bomber Jacket', url: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=800&auto=format&fit=crop&q=80' }
+  { label: 'Training Gear', url: 'https://images.unsplash.com/photo-1534367507873-d2d7e24c797f?w=800&auto=format&fit=crop&q=80' },
+  { label: 'Winter Bomber Jacket', url: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=800&auto=format&fit=crop&q=80' }
 ];
 
 const PRESET_VIDEOS = [
-  { label: 'Air Wing Training', url: 'https://assets.mixkit.co/videos/preview/mixkit-fighter-jet-flying-in-the-clouds-41378-large.mp4' },
+  { label: 'Outdoor Training Clip', url: 'https://assets.mixkit.co/videos/preview/mixkit-fighter-jet-flying-in-the-clouds-41378-large.mp4' },
   { label: 'Endurance Workout', url: 'https://assets.mixkit.co/videos/preview/mixkit-athlete-training-with-a-battle-rope-41584-large.mp4' },
   { label: 'Physical Track Drill', url: 'https://assets.mixkit.co/videos/preview/mixkit-runner-taking-off-on-a-running-track-41551-large.mp4' }
 ];
@@ -111,7 +111,12 @@ export default function AdminCatalogModal() {
     revokeVerifiedUser,
     couponsEnabled,
     coupons,
-    updateCouponSettings
+    updateCouponSettings,
+    categoryTypes,
+    addCategoryType,
+    removeCategoryType,
+    getProductCategoryId,
+    getProductCategoryLabel
   } = useCart();
 
   const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard', 'orders', 'stock', 'catalog', 'coupons', 'settings', 'form'
@@ -149,6 +154,10 @@ export default function AdminCatalogModal() {
   const [catalogListMode, setCatalogListMode] = useState('live'); // 'live' | 'paused'
   const [stockFilter, setStockFilter] = useState('all'); // 'all' | 'ordered' | 'low' | 'out'
   const [pausingId, setPausingId] = useState(null);
+  const [newCareInput, setNewCareInput] = useState('');
+  const [newCategoryInput, setNewCategoryInput] = useState('');
+  const [isSavingCategory, setIsSavingCategory] = useState(false);
+  const [showInlineCategoryCreator, setShowInlineCategoryCreator] = useState(false);
 
   const imageFileInputRef = useRef(null);
   const videoFileInputRef = useRef(null);
@@ -193,11 +202,19 @@ export default function AdminCatalogModal() {
   }, [isAdminModalOpen, activeTab, upiInput, merchantNameInput]);
 
   // Form state
+  const DEFAULT_CARE_INSTRUCTIONS = [
+    'Cold gentle wash with mild detergent',
+    'Dry in shade away from harsh sunlight',
+    'Do not bleach or iron printed/reflective logos'
+  ];
+
+  const defaultCat = categoryTypes?.[0] || { id: 'tracksuits', name: 'Tracksuits & Warmups' };
+
   const initialForm = {
     name: '',
     tagline: '',
-    sport: 'Indian Air Force (IAF)',
-    category: 'airforce',
+    sport: defaultCat.name,
+    category: defaultCat.id,
     gender: 'Unisex',
     price: 1999,
     originalPrice: 2799,
@@ -212,7 +229,8 @@ export default function AdminCatalogModal() {
       { name: 'Standard Navy', hex: '#1E293B', image: PRESET_IMAGES[0].url }
     ],
     features: ['Durable ripstop fabric', 'Reinforced stitching', 'Breathable moisture-wicking weave'],
-    description: 'High-quality sportswear and uniforms supplied to Air Force, Army, and Navy personnel from Halwara, Ludhiana.'
+    care: [...DEFAULT_CARE_INSTRUCTIONS],
+    description: 'High-quality sportswear, tracksuits, and athletic gear supplied by Haryana Sports Wear, Halwara, Ludhiana.'
   };
 
   const [formData, setFormData] = useState(initialForm);
@@ -230,16 +248,27 @@ export default function AdminCatalogModal() {
     setErrorMessage(msg);
   };
 
-  const handleOpenAddForm = () => {
+  const handleOpenAddForm = (presetCatId = null) => {
     setEditingId(null);
     setErrorMessage('');
-    setFormData(initialForm);
+    setNewCareInput('');
+    setShowInlineCategoryCreator(false);
+    const chosenCat = (categoryTypes || []).find(c => c.id === presetCatId) || defaultCat;
+    setFormData({
+      ...initialForm,
+      category: chosenCat.id,
+      sport: chosenCat.name
+    });
     setActiveTab('form');
   };
 
   const handleOpenEditForm = (prod) => {
     setEditingId(prod.id);
     setErrorMessage('');
+    setShowInlineCategoryCreator(false);
+    const resolvedId = getProductCategoryId ? getProductCategoryId(prod) : (prod.category || defaultCat.id);
+    const matchedCat = (categoryTypes || []).find(c => c.id === resolvedId);
+    const resolvedName = matchedCat?.name || (getProductCategoryLabel ? getProductCategoryLabel(prod) : defaultCat.name);
     const primaryImage = prod.image || PRESET_IMAGES[0].url;
     const existingImages = Array.from(
       new Set([
@@ -254,8 +283,8 @@ export default function AdminCatalogModal() {
     setFormData({
       name: prod.name || '',
       tagline: prod.tagline || '',
-      sport: prod.sport || 'Indian Air Force (IAF)',
-      category: prod.category || 'airforce',
+      sport: resolvedName,
+      category: resolvedId,
       gender: prod.gender || 'Unisex',
       price: prod.price || 1999,
       originalPrice: prod.originalPrice || Math.round(prod.price * 1.3),
@@ -268,8 +297,12 @@ export default function AdminCatalogModal() {
       sizes: prod.sizes || ['M', 'L', 'XL'],
       colors: existingColors,
       features: prod.features || ['Premium fabric', 'Quality tested'],
+      care: Array.isArray(prod.care) && prod.care.length > 0
+        ? prod.care
+        : [...DEFAULT_CARE_INSTRUCTIONS],
       description: prod.description || ''
     });
+    setNewCareInput('');
     setExtraImageUrlInput('');
     setActiveTab('form');
   };
@@ -444,13 +477,21 @@ export default function AdminCatalogModal() {
       }))
       .filter((c) => Boolean(c.name));
 
+    const cleanedCare = (formData.care || [])
+      .map(c => String(c || '').trim())
+      .filter(Boolean);
+
+    const chosenCategory = (categoryTypes || []).find(c => c.id === formData.category) || defaultCat;
     const payload = {
       ...formData,
+      category: chosenCategory.id,
+      sport: chosenCategory.name,
       image: mainImage,
       images: cleanedImages.length > 0 ? cleanedImages : [mainImage],
       colors: cleanedColors.length > 0
         ? cleanedColors
-        : [{ name: 'Standard', hex: '#1E293B', image: mainImage }]
+        : [{ name: 'Standard', hex: '#1E293B', image: mainImage }],
+      care: cleanedCare
     };
 
     setIsSaving(true);
@@ -498,13 +539,18 @@ export default function AdminCatalogModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 touch-none overscroll-none"
+      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 touch-pinch-zoom overscroll-none animate-modal-fade"
       onClick={() => setIsAdminModalOpen(false)}
     >
       <div
-        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-6xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden"
+        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-6xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden animate-sheet-up"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile Sheet Handle Pill */}
+        <div className="sm:hidden w-full flex justify-center pt-2 pb-1 bg-slate-950 flex-shrink-0">
+          <div className="w-10 h-1 rounded-full bg-slate-600/80" />
+        </div>
+
         {/* Top Header */}
         <div className="flex-shrink-0 p-3.5 sm:p-5 border-b border-brand-border bg-slate-950 space-y-2.5 sm:space-y-0 sm:flex sm:items-center sm:justify-between gap-3">
           <div className="flex items-start justify-between gap-2.5">
@@ -531,10 +577,11 @@ export default function AdminCatalogModal() {
             <button
               type="button"
               onClick={() => setIsAdminModalOpen(false)}
-              className="sm:hidden w-9 h-9 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 flex-shrink-0"
+              className="sm:hidden px-3 py-1.5 min-h-[36px] flex items-center justify-center gap-1 rounded-full bg-slate-800 hover:bg-red-600 text-white border border-white/25 flex-shrink-0 text-xs font-bold shadow"
               aria-label="Close Admin Portal"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
+              <span>Close</span>
             </button>
           </div>
 
@@ -581,10 +628,11 @@ export default function AdminCatalogModal() {
               <button
                 type="button"
                 onClick={() => setIsAdminModalOpen(false)}
-                className="hidden sm:flex w-9 h-9 items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 transition-colors"
+                className="hidden sm:flex px-3 py-1.5 min-h-[36px] items-center justify-center gap-1.5 rounded-full bg-slate-800 hover:bg-red-600 text-white border border-white/25 transition-colors text-xs font-bold shadow"
                 aria-label="Close Admin Portal"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
+                <span>Close</span>
               </button>
             </div>
           </div>
@@ -734,7 +782,7 @@ export default function AdminCatalogModal() {
 
         {/* Tab Content Body */}
         <div
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-6"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y-zoom p-4 sm:p-6"
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
           {/* TAB 0: ADMIN EXECUTIVE DASHBOARD */}
@@ -827,8 +875,118 @@ export default function AdminCatalogModal() {
               setStockFilter(prev => (prev === nextFilter ? 'all' : nextFilter));
             };
 
+            const handleCreateCategoryInCatalog = async () => {
+              const raw = newCategoryInput.trim();
+              if (!raw) return;
+              setIsSavingCategory(true);
+              setErrorMessage('');
+              try {
+                const created = await addCategoryType(raw);
+                setNewCategoryInput('');
+                showSuccess(`Category "${created.name}" added! You can now add items under it.`);
+              } catch (err) {
+                showError(err.message || 'Could not add category.');
+              } finally {
+                setIsSavingCategory(false);
+              }
+            };
+
+            const handleDeleteCategory = async (cat) => {
+              if (!window.confirm(`Remove category "${cat.name}" from store filters? Existing products will remain safe under Catalogue.`)) {
+                return;
+              }
+              setIsSavingCategory(true);
+              setErrorMessage('');
+              try {
+                await removeCategoryType(cat.id);
+                showSuccess(`Removed category "${cat.name}".`);
+              } catch (err) {
+                showError(err.message || 'Could not remove category.');
+              } finally {
+                setIsSavingCategory(false);
+              }
+            };
+
             return (
               <div className="space-y-4">
+                {/* Category Types Management Card */}
+                <div className="p-3.5 sm:p-4 bg-brand-dark rounded-2xl border border-brand-border space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-display text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                        <Package className="w-4 h-4" />
+                        <span>Manage Category Types ({(categoryTypes || []).length})</span>
+                      </h3>
+                      <p className="text-[11px] text-slate-400">
+                        Add a Category Type below, then click &ldquo;+ Add Item&rdquo; inside it or pick it when adding products. All categories show to visitors automatically.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newCategoryInput}
+                      onChange={(e) => setNewCategoryInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleCreateCategoryInCatalog();
+                        }
+                      }}
+                      placeholder="New Category Type (e.g. Kabaddi Kits, Hoodies, Sports Shoes)"
+                      className="flex-1 px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                    />
+                    <button
+                      type="button"
+                      disabled={isSavingCategory || !newCategoryInput.trim()}
+                      onClick={handleCreateCategoryInCatalog}
+                      className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs flex items-center gap-1 flex-shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{isSavingCategory ? 'Saving...' : 'Add Category'}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {(categoryTypes || []).map((cat) => {
+                      const countInCat = products.filter(
+                        p => (getProductCategoryId ? getProductCategoryId(p) : p.category) === cat.id
+                      ).length;
+                      return (
+                        <div
+                          key={cat.id}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-brand-surface border border-brand-border text-xs"
+                        >
+                          <span className="font-bold text-white">{cat.name}</span>
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-amber-300">
+                            {countInCat}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenAddForm(cat.id)}
+                            className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600/25 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/30 transition-colors"
+                            title={`Add new item inside ${cat.name}`}
+                          >
+                            + Add Item
+                          </button>
+                          {(categoryTypes || []).length > 1 && (
+                            <button
+                              type="button"
+                              disabled={isSavingCategory}
+                              onClick={() => handleDeleteCategory(cat)}
+                              className="p-0.5 rounded text-slate-400 hover:text-red-400 transition-colors"
+                              title={`Remove category ${cat.name}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Interactive Reactive Inventory KPI Strip */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
                   <button
@@ -995,8 +1153,8 @@ export default function AdminCatalogModal() {
                                   PAUSED (HIDDEN)
                                 </span>
                               )}
-                              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-brand-border">
-                                {prod.sport}
+                              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-amber-500/30">
+                                {getProductCategoryLabel ? getProductCategoryLabel(prod) : prod.sport}
                               </span>
                               <span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded border ${
                                 isOut
@@ -2325,39 +2483,107 @@ function checkBankCreditEmails() {
                   </div>
                 </div>
 
-                {/* Service Branch & Category */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
-                      Category Branch
-                    </label>
-                    <select
-                      value={formData.sport}
-                      onChange={(e) => setFormData({ ...formData, sport: e.target.value })}
-                      className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
-                    >
-                      <option value="Indian Air Force (IAF)">Indian Air Force (IAF)</option>
-                      <option value="Indian Army">Indian Army</option>
-                      <option value="Indian Navy">Indian Navy</option>
-                      <option value="Physical Training & Conditioning">Physical Training & Conditioning</option>
-                    </select>
-                  </div>
+                {/* Category Type & Badge */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-xs font-bold text-slate-300 uppercase">
+                        Category Type *
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowInlineCategoryCreator(prev => !prev)}
+                        className="text-[11px] font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>{showInlineCategoryCreator ? 'Cancel' : 'New Category Type'}</span>
+                      </button>
+                    </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
-                      Menu Category
-                    </label>
                     <select
                       value={formData.category}
-                      onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        const matched = (categoryTypes || []).find(c => c.id === nextId);
+                        setFormData({
+                          ...formData,
+                          category: nextId,
+                          sport: matched?.name || formData.sport
+                        });
+                      }}
                       className="w-full px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                      required
                     >
-                      <option value="airforce">Air Force Apparel</option>
-                      <option value="army">Army Uniforms & PT</option>
-                      <option value="navy">Navy Apparel</option>
-                      <option value="tracksuits">Tracksuits & Warmups</option>
-                      <option value="pt-gear">Physical Training (PT) Wear</option>
+                      {(categoryTypes || []).map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.name}
+                        </option>
+                      ))}
                     </select>
+
+                    {showInlineCategoryCreator && (
+                      <div className="p-2.5 bg-slate-900 border border-amber-500/40 rounded-xl flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={newCategoryInput}
+                          onChange={(e) => setNewCategoryInput(e.target.value)}
+                          onKeyDown={async (e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              const raw = newCategoryInput.trim();
+                              if (!raw) return;
+                              setIsSavingCategory(true);
+                              setErrorMessage('');
+                              try {
+                                const created = await addCategoryType(raw);
+                                setFormData(prev => ({
+                                  ...prev,
+                                  category: created.id,
+                                  sport: created.name
+                                }));
+                                setNewCategoryInput('');
+                                setShowInlineCategoryCreator(false);
+                                showSuccess(`Category "${created.name}" created and selected!`);
+                              } catch (err) {
+                                showError(err.message || 'Could not add category.');
+                              } finally {
+                                setIsSavingCategory(false);
+                              }
+                            }
+                          }}
+                          placeholder="e.g. Kabaddi Kits, Winter Hoodies..."
+                          className="flex-1 px-2.5 py-1.5 bg-brand-surface border border-brand-border rounded-lg text-xs text-white focus:outline-none focus:border-amber-400"
+                        />
+                        <button
+                          type="button"
+                          disabled={isSavingCategory || !newCategoryInput.trim()}
+                          onClick={async () => {
+                            const raw = newCategoryInput.trim();
+                            if (!raw) return;
+                            setIsSavingCategory(true);
+                            setErrorMessage('');
+                            try {
+                              const created = await addCategoryType(raw);
+                              setFormData(prev => ({
+                                ...prev,
+                                category: created.id,
+                                sport: created.name
+                              }));
+                              setNewCategoryInput('');
+                              setShowInlineCategoryCreator(false);
+                              showSuccess(`Category "${created.name}" created and selected!`);
+                            } catch (err) {
+                              showError(err.message || 'Could not add category.');
+                            } finally {
+                              setIsSavingCategory(false);
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-extrabold text-[11px] flex-shrink-0"
+                        >
+                          {isSavingCategory ? 'Adding...' : 'Add & Select'}
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -2930,6 +3156,135 @@ function checkBankCreditEmails() {
                           className="w-full h-full object-contain"
                         />
                       </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Wash & Akhada Care Instructions */}
+                <div className="pt-2 border-t border-brand-border/40 space-y-3">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-200 uppercase">
+                        Wash &amp; Akhada Care Instructions ({(formData.care || []).length})
+                      </label>
+                      <p className="text-[11px] text-slate-400">
+                        Shown inside the product &ldquo;Wash &amp; Akhada Care&rdquo; tab for customers.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Add Care Instruction Input */}
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newCareInput}
+                      onChange={(e) => setNewCareInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const tip = newCareInput.trim();
+                          if (!tip) return;
+                          setFormData(prev => ({
+                            ...prev,
+                            care: [...(prev.care || []), tip]
+                          }));
+                          setNewCareInput('');
+                        }
+                      }}
+                      placeholder="e.g. Wash mud/akhada dust with cold water before drying"
+                      className="flex-1 px-3 py-2 bg-brand-surface border border-brand-border rounded-xl text-xs text-white focus:outline-none focus:border-amber-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const tip = newCareInput.trim();
+                        if (!tip) return;
+                        setFormData(prev => ({
+                          ...prev,
+                          care: [...(prev.care || []), tip]
+                        }));
+                        setNewCareInput('');
+                      }}
+                      className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1 flex-shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Care Tip</span>
+                    </button>
+                  </div>
+
+                  {/* Quick One-Tap Care Presets */}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[10px] font-bold uppercase text-slate-400 mr-1">Quick Presets:</span>
+                    {[
+                      'Machine wash cold (30°C) with mild detergent',
+                      'Hand wash recommended after heavy Akhada / mud training',
+                      'Dry in shade; avoid tumble dry & harsh sun',
+                      'Do not bleach or iron over prints/logos',
+                      'Air-dry shoes naturally; do not machine dry'
+                    ].map((preset) => {
+                      const alreadyAdded = (formData.care || []).some(
+                        (item) => item.trim().toLowerCase() === preset.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          disabled={alreadyAdded}
+                          onClick={() => {
+                            if (alreadyAdded) return;
+                            setFormData(prev => ({
+                              ...prev,
+                              care: [...(prev.care || []), preset]
+                            }));
+                          }}
+                          className={`text-[10px] px-2 py-1 rounded-lg border transition-colors ${
+                            alreadyAdded
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 cursor-default'
+                              : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-brand-border'
+                          }`}
+                        >
+                          {alreadyAdded ? '✓ ' : '+ '}
+                          {preset}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Editable Care Bullets */}
+                  {(formData.care || []).length > 0 && (
+                    <div className="space-y-2">
+                      {(formData.care || []).map((careLine, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold text-amber-400 w-5 text-center flex-shrink-0">
+                            {idx + 1}.
+                          </span>
+                          <input
+                            type="text"
+                            value={careLine}
+                            onChange={(e) => {
+                              const nextVal = e.target.value;
+                              setFormData(prev => ({
+                                ...prev,
+                                care: (prev.care || []).map((item, i) => (i === idx ? nextVal : item))
+                              }));
+                            }}
+                            className="flex-1 px-3 py-1.5 bg-brand-dark border border-brand-border rounded-xl text-xs text-slate-200 focus:outline-none focus:border-amber-400"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormData(prev => ({
+                                ...prev,
+                                care: (prev.care || []).filter((_, i) => i !== idx)
+                              }));
+                            }}
+                            className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 transition-colors flex-shrink-0"
+                            title="Remove instruction"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>

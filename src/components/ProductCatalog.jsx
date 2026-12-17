@@ -12,19 +12,17 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Shield,
-  Plane,
-  Anchor,
+  Tag,
+  LayoutGrid,
   Search,
   X,
   ChevronRight,
   Sparkles,
   ArrowDown
 } from 'lucide-react';
-import { CATEGORIES, SPORTS, PRODUCTS } from '../data/products';
+import { PRODUCTS } from '../data/products';
 import ProductCard from './ProductCard';
 import { useCart } from '../context/CartContext';
-
-const POPULAR_SEARCHES = ['Air Force', 'Army', 'Navy', 'Tracksuit', 'PT', 'Jacket'];
 
 const CATEGORY_ICONS = {
   Flame,
@@ -35,12 +33,21 @@ const CATEGORY_ICONS = {
   Activity,
   Layers,
   Package,
-  Plane,
-  Anchor
+  Tag
 };
 
 export default function ProductCatalog({ initialCategory = 'all' }) {
-  const { liveProducts, products, catalogSearch, setCatalogSearch, setQuickViewProduct } = useCart();
+  const {
+    liveProducts,
+    products,
+    catalogSearch,
+    setCatalogSearch,
+    setQuickViewProduct,
+    allCategories,
+    categoryTypes,
+    getProductCategoryId,
+    getProductCategoryLabel
+  } = useCart();
   const catalogProducts = liveProducts || (products || PRODUCTS).filter(p => !p.isPaused);
 
   const catalogMaxLimit = useMemo(() => {
@@ -49,15 +56,29 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
   }, [catalogProducts]);
 
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
-  const [selectedSport, setSelectedSport] = useState('All Branches');
   const [selectedGender, setSelectedGender] = useState('All');
   const [sortBy, setSortBy] = useState('featured');
   const [maxPrice, setMaxPrice] = useState(4000);
   const [hasCustomMaxPrice, setHasCustomMaxPrice] = useState(false);
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
+  const [showAllCategoriesPanel, setShowAllCategoriesPanel] = useState(false);
   const [isSearchDropdownOpen, setIsSearchDropdownOpen] = useState(false);
   const catalogSearchRef = useRef(null);
   const gridRef = useRef(null);
+
+  const popularSearches = useMemo(() => {
+    const catNames = (categoryTypes || []).slice(0, 4).map(c => c.name.split('&')[0].trim());
+    return Array.from(new Set([...catNames, 'Tracksuit', 'Jacket', 'PT'].filter(Boolean))).slice(0, 6);
+  }, [categoryTypes]);
+
+  const categoryCounts = useMemo(() => {
+    const counts = { all: catalogProducts.length };
+    for (const p of catalogProducts) {
+      const resolvedId = getProductCategoryId ? getProductCategoryId(p) : p.category;
+      if (resolvedId) counts[resolvedId] = (counts[resolvedId] || 0) + 1;
+    }
+    return counts;
+  }, [catalogProducts, getProductCategoryId]);
 
   useEffect(() => {
     function handleOutside(e) {
@@ -69,14 +90,21 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
+  const matchingCategories = useMemo(() => {
+    const q = (catalogSearch || '').trim().toLowerCase();
+    if (!q) return [];
+    return (categoryTypes || []).filter(cat => cat.name.toLowerCase().includes(q));
+  }, [categoryTypes, catalogSearch]);
+
   const searchMatchesAllCategories = useMemo(() => {
     const q = (catalogSearch || '').trim().toLowerCase();
     if (!q) return [];
     return catalogProducts.filter(product => {
+      const catLabel = getProductCategoryLabel ? getProductCategoryLabel(product) : product.category;
       const haystack = [
         product.name,
         product.tagline,
-        product.sport,
+        catLabel,
         product.category,
         product.description,
         ...(product.sizes || []),
@@ -87,7 +115,7 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [catalogProducts, catalogSearch]);
+  }, [catalogProducts, catalogSearch, getProductCategoryLabel]);
 
   const renderHighlighted = (text, query) => {
     const str = String(text || '');
@@ -117,15 +145,24 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
     if (initialCategory) setSelectedCategory(initialCategory);
   }, [initialCategory]);
 
+  // Keep selectedCategory valid if an admin removes a category
+  React.useEffect(() => {
+    if (selectedCategory !== 'all' && !(categoryTypes || []).some(c => c.id === selectedCategory)) {
+      setSelectedCategory('all');
+    }
+  }, [categoryTypes, selectedCategory]);
+
   const filteredProducts = useMemo(() => {
     const q = (catalogSearch || '').trim().toLowerCase();
     return catalogProducts.filter(product => {
+      const catId = getProductCategoryId ? getProductCategoryId(product) : product.category;
+      const catLabel = getProductCategoryLabel ? getProductCategoryLabel(product) : product.category;
       if (q) {
         const haystack = [
           product.name,
           product.tagline,
-          product.sport,
-          product.category,
+          catLabel,
+          catId,
           product.description,
           ...(product.sizes || []),
           ...(product.colors || []).map(c => c.name)
@@ -135,12 +172,8 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
           .toLowerCase();
         if (!haystack.includes(q)) return false;
       }
-      // Category filter
-      if (selectedCategory !== 'all' && product.category !== selectedCategory) {
-        return false;
-      }
-      // Sport/Branch filter
-      if (selectedSport !== 'All Branches' && product.sport !== selectedSport) {
+      // Category Type filter
+      if (selectedCategory !== 'all' && catId !== selectedCategory) {
         return false;
       }
       // Gender filter
@@ -158,19 +191,18 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
       if (sortBy === 'rating') return b.rating - a.rating;
       return (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
     });
-  }, [catalogProducts, catalogSearch, selectedCategory, selectedSport, selectedGender, maxPrice, sortBy]);
+  }, [catalogProducts, catalogSearch, selectedCategory, selectedGender, maxPrice, sortBy, getProductCategoryId, getProductCategoryLabel]);
 
   const resetFilters = () => {
     setCatalogSearch('');
     setSelectedCategory('all');
-    setSelectedSport('All Branches');
     setSelectedGender('All');
     setSortBy('featured');
     setHasCustomMaxPrice(false);
     setMaxPrice(catalogMaxLimit);
   };
 
-  const isFiltered = Boolean(catalogSearch.trim()) || selectedCategory !== 'all' || selectedSport !== 'All Branches' || selectedGender !== 'All' || maxPrice < catalogMaxLimit;
+  const isFiltered = Boolean(catalogSearch.trim()) || selectedCategory !== 'all' || selectedGender !== 'All' || maxPrice < catalogMaxLimit;
 
   return (
     <section id="catalog-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 scroll-mt-32">
@@ -186,7 +218,7 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
             PRODUCTS CATALOGUE
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-xl">
-            Air Force flight bombers, Army tracksuits &amp; PT wear, Navy apparel, and performance sportswear.
+            Browse across {(categoryTypes || []).slice(0, 3).map(c => c.name).join(', ')}{(categoryTypes || []).length > 3 ? ' & more performance sportswear.' : '.'}
           </p>
         </div>
 
@@ -236,7 +268,7 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
                 gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }
             }}
-            placeholder="Search products by name, Air Force, Army, Navy, tracksuit, size..."
+            placeholder="Search products by name, category type, tracksuit, size..."
             className="w-full pl-11 sm:pl-12 pr-20 py-3 sm:py-3.5 bg-white border-2 border-stone-200 hover:border-amber-400 focus:border-amber-500 rounded-2xl text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30 shadow-sm transition-all"
           />
           {catalogSearch && (
@@ -270,7 +302,7 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
                     <span>Popular Searches</span>
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {POPULAR_SEARCHES.map((term) => (
+                    {popularSearches.map((term) => (
                       <button
                         key={term}
                         type="button"
@@ -304,7 +336,9 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
                         <img src={prod.image} alt="" className="w-9 h-9 rounded-lg object-cover bg-stone-100 flex-shrink-0" />
                         <div className="flex-1 min-w-0">
                           <p className="text-xs font-bold text-slate-900 truncate">{prod.name}</p>
-                          <p className="text-[11px] text-slate-500 truncate">{prod.sport} • ₹{prod.price}</p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {(getProductCategoryLabel ? getProductCategoryLabel(prod) : prod.category)} • ₹{prod.price}
+                          </p>
                         </div>
                         <ChevronRight className="w-4 h-4 text-slate-400 flex-shrink-0" />
                       </button>
@@ -312,51 +346,80 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
                   </div>
                 </div>
               </div>
-            ) : searchMatchesAllCategories.length > 0 ? (
+            ) : searchMatchesAllCategories.length > 0 || matchingCategories.length > 0 ? (
               <div>
-                <div className="px-3.5 py-2.5 bg-amber-50 border-b border-amber-200/70 flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold text-slate-800">
-                    Suggested Matches for &quot;<strong className="text-amber-800">{catalogSearch.trim()}</strong>&quot; ({searchMatchesAllCategories.length})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsSearchDropdownOpen(false);
-                      gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }}
-                    className="text-[11px] font-extrabold text-amber-700 hover:text-amber-900 flex items-center gap-1 flex-shrink-0"
-                  >
-                    <span>See in Grid</span>
-                    <ArrowDown className="w-3 h-3" />
-                  </button>
-                </div>
-
-                <div className="divide-y divide-stone-100 max-h-72 overflow-y-auto">
-                  {searchMatchesAllCategories.slice(0, 6).map((prod) => (
-                    <button
-                      key={prod.id}
-                      type="button"
-                      onClick={() => {
-                        setQuickViewProduct(prod);
-                        setIsSearchDropdownOpen(false);
-                      }}
-                      className="w-full flex items-center gap-3 px-3.5 py-2.5 hover:bg-amber-50/80 text-left transition-colors"
-                    >
-                      <img src={prod.image} alt={prod.name} className="w-10 h-10 rounded-lg object-cover bg-stone-100 flex-shrink-0 border border-stone-200" />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate">
-                          {renderHighlighted(prod.name, catalogSearch)}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {renderHighlighted(prod.sport || prod.category, catalogSearch)} • <strong className="text-slate-900">₹{prod.price}</strong>
-                        </p>
-                      </div>
-                      <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded-lg flex-shrink-0">
-                        View
+                {matchingCategories.length > 0 && (
+                  <div className="px-3.5 py-2.5 bg-stone-50 border-b border-stone-200 space-y-1.5">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                      Matching Category Types ({matchingCategories.length})
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {matchingCategories.map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCategory(cat.id);
+                            setCatalogSearch('');
+                            setIsSearchDropdownOpen(false);
+                            gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-[#0b1324] hover:bg-amber-500 text-amber-300 hover:text-slate-950 text-xs font-bold transition-colors flex items-center gap-1"
+                        >
+                          <span>{renderHighlighted(cat.name, catalogSearch)}</span>
+                          <span className="text-[10px] opacity-80">({categoryCounts[cat.id] || 0})</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {searchMatchesAllCategories.length > 0 && (
+                  <>
+                    <div className="px-3.5 py-2.5 bg-amber-50 border-b border-amber-200/70 flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-800">
+                        Suggested Matches for &quot;<strong className="text-amber-800">{catalogSearch.trim()}</strong>&quot; ({searchMatchesAllCategories.length})
                       </span>
-                    </button>
-                  ))}
-                </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsSearchDropdownOpen(false);
+                          gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }}
+                        className="text-[11px] font-extrabold text-amber-700 hover:text-amber-900 flex items-center gap-1 flex-shrink-0"
+                      >
+                        <span>See in Grid</span>
+                        <ArrowDown className="w-3 h-3" />
+                      </button>
+                    </div>
+
+                    <div className="divide-y divide-stone-100 max-h-72 overflow-y-auto">
+                      {searchMatchesAllCategories.slice(0, 6).map((prod) => (
+                        <button
+                          key={prod.id}
+                          type="button"
+                          onClick={() => {
+                            setQuickViewProduct(prod);
+                            setIsSearchDropdownOpen(false);
+                          }}
+                          className="w-full flex items-center gap-3 px-3.5 py-2.5 hover:bg-amber-50/80 text-left transition-colors"
+                        >
+                          <img src={prod.image} alt={prod.name} className="w-10 h-10 rounded-lg object-cover bg-stone-100 flex-shrink-0 border border-stone-200" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-bold text-slate-900 truncate">
+                              {renderHighlighted(prod.name, catalogSearch)}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {renderHighlighted(getProductCategoryLabel ? getProductCategoryLabel(prod) : prod.category, catalogSearch)} • <strong className="text-slate-900">₹{prod.price}</strong>
+                            </p>
+                          </div>
+                          <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded-lg flex-shrink-0">
+                            View
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
             ) : (
               <div className="p-5 text-center space-y-2">
@@ -364,7 +427,7 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
                   No products found matching &quot;{catalogSearch.trim()}&quot;
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  Try searching Air Force, Army, Navy, Tracksuit, or PT.
+                  Try searching Tracksuits, PT Wear, Jackets, or pick a category below.
                 </p>
                 <button
                   type="button"
@@ -382,54 +445,100 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
         )}
       </div>
 
-      {/* Category Pills Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-5 scrollbar-none">
-        {CATEGORIES.map(cat => {
-          const Icon = CATEGORY_ICONS[cat.icon] || Shield;
-          const isActive = selectedCategory === cat.id;
-          return (
-            <button
-              key={cat.id}
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-                isActive
-                  ? 'bg-[#0b1324] text-amber-300 border border-[#0b1324] shadow-md'
-                  : 'bg-white border border-stone-200 text-slate-700 hover:text-slate-950 hover:border-stone-300 shadow-sm'
-              }`}
-            >
-              <Icon className={`w-4 h-4 ${isActive ? 'text-amber-400' : 'text-amber-600'}`} />
-              <span>{cat.name}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Shop By Category Header + See All Categories Toggle */}
+      <div className="mb-4 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+            <LayoutGrid className="w-3.5 h-3.5 text-amber-600" />
+            <span>Shop by Category ({(allCategories || []).length})</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => setShowAllCategoriesPanel(prev => !prev)}
+            className="px-3 py-1 rounded-lg bg-white hover:bg-amber-50 border border-stone-200 text-[11px] font-bold text-amber-700 transition-colors shadow-sm"
+          >
+            {showAllCategoriesPanel ? 'Hide Category Grid' : 'See All Categories'}
+          </button>
+        </div>
 
-      {/* Secondary Filter Row (Branch, Gender, Price Range) */}
-      <div className={`${showFiltersMobile ? 'block' : 'hidden'} md:block mb-6 p-4 rounded-2xl bg-white border border-stone-200 shadow-sm`}>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          
-          {/* Branch Filter */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Service:</span>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {SPORTS.map(sp => (
+        {/* All Categories Expandable Overview Grid */}
+        {showAllCategoriesPanel && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 p-3 bg-white border border-stone-200 rounded-2xl shadow-sm">
+            {(allCategories || []).map(cat => {
+              const Icon = CATEGORY_ICONS[cat.icon] || Tag;
+              const isActive = selectedCategory === cat.id;
+              const count = categoryCounts[cat.id] || 0;
+              return (
                 <button
-                  key={sp}
-                  onClick={() => setSelectedSport(sp)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
-                    selectedSport === sp
-                      ? 'bg-amber-400 text-slate-950 font-bold shadow-sm'
-                      : 'bg-stone-100 text-slate-600 hover:text-slate-950 hover:bg-stone-200/70'
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(cat.id);
+                    setShowAllCategoriesPanel(false);
+                    gridRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold border transition-all text-left ${
+                    isActive
+                      ? 'bg-[#0b1324] text-amber-300 border-[#0b1324] shadow'
+                      : 'bg-stone-50 hover:bg-amber-50 text-slate-800 border-stone-200'
                   }`}
                 >
-                  {sp}
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? 'text-amber-400' : 'text-amber-600'}`} />
+                    <span className="truncate">{cat.name}</span>
+                  </span>
+                  <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md flex-shrink-0 ${
+                    isActive ? 'bg-amber-400 text-slate-950' : 'bg-white text-slate-600 border border-stone-200'
+                  }`}>
+                    {count}
+                  </span>
                 </button>
-              ))}
-            </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Horizontal Category Pills Bar (always accessible) */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+          {(allCategories || []).map(cat => {
+            const Icon = CATEGORY_ICONS[cat.icon] || Tag;
+            const isActive = selectedCategory === cat.id;
+            const count = categoryCounts[cat.id] || 0;
+            return (
+              <button
+                key={cat.id}
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex-shrink-0 ${
+                  isActive
+                    ? 'bg-[#0b1324] text-amber-300 border border-[#0b1324] shadow-md'
+                    : 'bg-white border border-stone-200 text-slate-700 hover:text-slate-950 hover:border-stone-300 shadow-sm'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-amber-400' : 'text-amber-600'}`} />
+                <span>{cat.name}</span>
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${
+                  isActive ? 'bg-amber-400/20 text-amber-200' : 'bg-stone-100 text-slate-500'
+                }`}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Secondary Filter Row (Gender & Price Range — no Branch filter) */}
+      <div className={`${showFiltersMobile ? 'block' : 'hidden'} md:block mb-6 p-3.5 sm:p-4 rounded-2xl bg-white border border-stone-200 shadow-sm`}>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="text-xs text-slate-600 font-semibold hidden sm:block">
+            Selected Category:{' '}
+            <strong className="text-slate-950">
+              {(allCategories || []).find(c => c.id === selectedCategory)?.name || 'All Products'}
+            </strong>
           </div>
 
           {/* Gender & Price Controls */}
-          <div className="flex items-center gap-4 flex-wrap w-full lg:w-auto justify-between lg:justify-end">
+          <div className="flex items-center gap-4 flex-wrap w-full md:w-auto justify-between md:justify-end">
             <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-lg border border-stone-200 text-xs">
               {['All', 'Men', 'Women'].map(g => (
                 <button
@@ -515,14 +624,14 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
           Showing <span className="font-bold text-slate-950">{filteredProducts.length}</span> of{' '}
           <span className="font-bold text-slate-950">{catalogProducts.length}</span> items
           {selectedCategory !== 'all' && (
-            <span className="text-amber-700 font-semibold ml-1">in {CATEGORIES.find(c => c.id === selectedCategory)?.name}</span>
+            <span className="text-amber-700 font-semibold ml-1">in {(allCategories || []).find(c => c.id === selectedCategory)?.name}</span>
           )}
         </div>
       </div>
 
-      {/* Product Grid */}
+      {/* Product Grid (2-column compact on mobile so 4 items show together cleanly) */}
       {filteredProducts.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-5 lg:gap-6">
           {filteredProducts.map(product => (
             <ProductCard key={product.id} product={product} />
           ))}

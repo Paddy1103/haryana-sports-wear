@@ -1,5 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { INITIAL_PRODUCTS } from '../data/products';
+import {
+  INITIAL_PRODUCTS,
+  DEFAULT_CATEGORY_TYPES,
+  resolveProductCategoryId,
+  resolveProductCategoryName
+} from '../data/products';
 import { acquireBodyScrollLock } from '../utils/scrollLock';
 
 const CartContext = createContext();
@@ -49,6 +54,12 @@ function normalizeProductPayload(productData, existingProduct = null) {
     Number(productData.lowStockThreshold ?? existingProduct?.lowStockThreshold ?? 5) || 5
   );
 
+  const care = Array.isArray(productData.care)
+    ? productData.care.map(item => String(item || '').trim()).filter(Boolean)
+    : Array.isArray(existingProduct?.care)
+    ? existingProduct.care
+    : [];
+
   return {
     ...existingProduct,
     ...productData,
@@ -61,6 +72,7 @@ function normalizeProductPayload(productData, existingProduct = null) {
     image: primaryImage,
     images,
     colors,
+    care,
     discount: discountStr
   };
 }
@@ -231,6 +243,15 @@ export function CartProvider({ children }) {
       return true;
     }
   });
+  const [categoryTypes, setCategoryTypes] = useState(() => {
+    try {
+      const saved = localStorage.getItem('hsw_category_types');
+      const parsed = saved ? JSON.parse(saved) : null;
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_CATEGORY_TYPES;
+    } catch {
+      return DEFAULT_CATEGORY_TYPES;
+    }
+  });
   const [verifiedUsers, setVerifiedUsers] = useState(() => {
     try {
       const saved = localStorage.getItem('hsw_verified_phones');
@@ -285,6 +306,10 @@ export function CartProvider({ children }) {
       if (data.upiWebhookSecret) {
         setUpiWebhookSecret(data.upiWebhookSecret);
       }
+      if (Array.isArray(data.categoryTypes) && data.categoryTypes.length > 0) {
+        setCategoryTypes(data.categoryTypes);
+        try { localStorage.setItem('hsw_category_types', JSON.stringify(data.categoryTypes)); } catch {}
+      }
     } catch {
       // ignore local fallback
     }
@@ -306,6 +331,101 @@ export function CartProvider({ children }) {
     }
     setOtpOnceOnly(cleanVal);
     try { localStorage.setItem('hsw_otp_once_only', String(cleanVal)); } catch {}
+  };
+
+  const allCategories = useMemo(
+    () => [{ id: 'all', name: 'All Products', icon: 'ShieldAlert' }, ...(categoryTypes || [])],
+    [categoryTypes]
+  );
+
+  const getProductCategoryId = useCallback(
+    (prod) => resolveProductCategoryId(prod, categoryTypes),
+    [categoryTypes]
+  );
+
+  const getProductCategoryLabel = useCallback(
+    (prod) => resolveProductCategoryName(prod, categoryTypes),
+    [categoryTypes]
+  );
+
+  const updateCategoryTypes = async (nextList) => {
+    const seenIds = new Set();
+    const clean = [];
+    for (const item of Array.isArray(nextList) ? nextList : []) {
+      const name = String(item?.name || '').trim().slice(0, 48);
+      if (!name || name.toLowerCase() === 'all products' || name.toLowerCase() === 'all') continue;
+      const baseId = String(item?.id || name)
+        .trim()
+        .toLowerCase()
+        .replace(/&/g, ' and ')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 40);
+      if (!baseId || baseId === 'all' || seenIds.has(baseId)) continue;
+      seenIds.add(baseId);
+      clean.push({
+        id: baseId,
+        name,
+        icon: item?.icon || 'Tag'
+      });
+    }
+
+    let finalCategories = clean;
+    if (storageMode === 'supabase') {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-pin': user.adminPin || ''
+        },
+        body: JSON.stringify({ categoryTypes: clean })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save categories');
+      if (Array.isArray(data.categoryTypes)) {
+        finalCategories = data.categoryTypes;
+      }
+    }
+
+    setCategoryTypes(finalCategories);
+    try { localStorage.setItem('hsw_category_types', JSON.stringify(finalCategories)); } catch {}
+    return finalCategories;
+  };
+
+  const addCategoryType = async (rawName, icon = 'Tag') => {
+    const cleanName = String(rawName || '').trim().slice(0, 48);
+    if (!cleanName) {
+      throw new Error('Please enter a Category Type name (e.g. Kabaddi Kits, Hoodies).');
+    }
+    const existing = (categoryTypes || []).find(
+      (c) => c.name.toLowerCase() === cleanName.toLowerCase()
+    );
+    if (existing) {
+      return existing;
+    }
+    const baseId = cleanName
+      .toLowerCase()
+      .replace(/&/g, ' and ')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || `cat-${Date.now().toString(36)}`;
+    let uniqueId = baseId;
+    let counter = 2;
+    while ((categoryTypes || []).some((c) => c.id === uniqueId) || uniqueId === 'all') {
+      uniqueId = `${baseId}-${counter}`;
+      counter += 1;
+    }
+    const created = { id: uniqueId, name: cleanName, icon };
+    const savedList = await updateCategoryTypes([...(categoryTypes || []), created]);
+    return savedList.find((c) => c.id === uniqueId) || created;
+  };
+
+  const removeCategoryType = async (catId) => {
+    if ((categoryTypes || []).length <= 1) {
+      throw new Error('At least one Category Type must remain active.');
+    }
+    const nextList = (categoryTypes || []).filter((c) => c.id !== catId);
+    return updateCategoryTypes(nextList);
   };
 
   const refreshVerifiedUsers = useCallback(async (pinOverride = null) => {
@@ -1337,6 +1457,15 @@ export function CartProvider({ children }) {
         coupons,
         activeCoupons,
         updateCouponSettings,
+
+        // Category Types
+        categoryTypes,
+        allCategories,
+        addCategoryType,
+        removeCategoryType,
+        updateCategoryTypes,
+        getProductCategoryId,
+        getProductCategoryLabel,
 
         // Orders
         orders,

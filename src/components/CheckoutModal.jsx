@@ -440,14 +440,14 @@ export default function CheckoutModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 touch-none overscroll-none"
+      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 touch-pinch-zoom overscroll-none animate-modal-fade"
       onClick={() => {
         dismissKeyboard();
         handleClose();
       }}
     >
       <div
-        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-3xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
+        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-3xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
         onClick={(e) => e.stopPropagation()}
         onFocusCapture={(e) => {
           if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) {
@@ -463,6 +463,11 @@ export default function CheckoutModal() {
           }, 80);
         }}
       >
+        {/* Mobile Sheet Handle Pill */}
+        <div className="sm:hidden w-full flex justify-center pt-2 pb-1 bg-brand-dark flex-shrink-0">
+          <div className="w-10 h-1 rounded-full bg-slate-600/80" />
+        </div>
+
         {/* Header */}
         <div
           onClick={dismissKeyboard}
@@ -499,17 +504,18 @@ export default function CheckoutModal() {
             <button
               type="button"
               onClick={handleClose}
-              className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 transition-colors flex-shrink-0"
+              className="px-3 py-1.5 min-h-[36px] flex items-center justify-center gap-1 rounded-full bg-slate-800 hover:bg-red-600 text-white border border-white/25 transition-colors flex-shrink-0 text-xs font-bold shadow"
               aria-label="Close Checkout"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
+              <span>Close</span>
             </button>
           </div>
         </div>
 
         {/* Scrollable Body */}
         <div
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y-zoom"
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
 
@@ -950,7 +956,7 @@ export default function CheckoutModal() {
                       HARYANA SPORTS WEAR
                     </h4>
                     <p className="text-[11px] font-bold text-amber-700 uppercase">
-                      DEFENCE UNIFORMS & TACTICAL SPORTS WEAR (ARMY • AIR FORCE • NAVY)
+                      PREMIUM SPORTSWEAR • TRACKSUITS • PT WEAR • PERFORMANCE APPAREL
                     </p>
                     <p className="text-[11px] text-slate-700 font-medium">
                       Guard room, Near Halwara Airforce station, Ludhiana, Punjab - 141106

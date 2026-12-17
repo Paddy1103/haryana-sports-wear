@@ -1,28 +1,75 @@
+export const DEFAULT_CATEGORY_TYPES = [
+  { id: 'tracksuits', name: 'Tracksuits & Warmups', icon: 'Layers' },
+  { id: 'pt-gear', name: 'Physical Training (PT) Wear', icon: 'Dumbbell' },
+  { id: 'jackets', name: 'Jackets & Outerwear', icon: 'Flame' },
+  { id: 'tshirts-singlets', name: 'T-Shirts & Singlets', icon: 'Activity' },
+  { id: 'shorts-lowers', name: 'Shorts & Track Pants', icon: 'Package' }
+];
+
 export const CATEGORIES = [
   { id: 'all', name: 'All Products', icon: 'ShieldAlert' },
-  { id: 'airforce', name: 'Air Force Apparel', icon: 'Flame' },
-  { id: 'army', name: 'Army Uniforms & PT', icon: 'Shield' },
-  { id: 'navy', name: 'Navy Apparel', icon: 'Activity' },
-  { id: 'tracksuits', name: 'Tracksuits & Warmups', icon: 'Layers' },
-  { id: 'pt-gear', name: 'Physical Training (PT) Wear', icon: 'Dumbbell' }
+  ...DEFAULT_CATEGORY_TYPES
 ];
 
-export const SPORTS = [
-  'All Branches',
-  'Indian Air Force (IAF)',
-  'Indian Army',
-  'Indian Navy',
-  'Physical Training & Conditioning'
-];
+const LEGACY_CATEGORY_MAP = {
+  airforce: 'jackets',
+  army: 'tracksuits',
+  navy: 'tshirts-singlets'
+};
 
-// 5 Core Test Products seeded with Photos, Video, Sizes, Colors, Prices & Off %
+export function resolveProductCategoryId(product, categoryTypes = DEFAULT_CATEGORY_TYPES) {
+  if (!product) return DEFAULT_CATEGORY_TYPES[0].id;
+  const list = Array.isArray(categoryTypes) && categoryTypes.length > 0 ? categoryTypes : DEFAULT_CATEGORY_TYPES;
+  const rawCat = String(product.category || '').trim().toLowerCase();
+  const exact = list.find(c => c.id === rawCat);
+  if (exact) return exact.id;
+
+  const mappedId = LEGACY_CATEGORY_MAP[rawCat];
+  if (mappedId && list.some(c => c.id === mappedId)) {
+    return mappedId;
+  }
+
+  const rawSport = String(product.sport || '').trim().toLowerCase();
+  const byName = list.find(c => c.name.toLowerCase() === rawSport);
+  if (byName) return byName.id;
+
+  return rawCat && !LEGACY_CATEGORY_MAP[rawCat] ? rawCat : (list[0]?.id || 'tracksuits');
+}
+
+export function resolveProductCategoryName(product, categoryTypes = DEFAULT_CATEGORY_TYPES) {
+  if (!product) return DEFAULT_CATEGORY_TYPES[0].name;
+  const list = Array.isArray(categoryTypes) && categoryTypes.length > 0 ? categoryTypes : DEFAULT_CATEGORY_TYPES;
+  const resolvedId = resolveProductCategoryId(product, list);
+  const found = list.find(c => c.id === resolvedId);
+  if (found) return found.name;
+
+  const sportLabel = String(product.sport || '').trim();
+  const lowerSport = sportLabel.toLowerCase();
+  if (
+    sportLabel &&
+    !lowerSport.includes('air force') &&
+    !lowerSport.includes('(iaf)') &&
+    !lowerSport.includes('indian army') &&
+    !lowerSport.includes('indian navy')
+  ) {
+    return sportLabel;
+  }
+
+  return resolvedId
+    .split('-')
+    .filter(Boolean)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ') || 'Sportswear';
+}
+
+// 5 Core Seeded Products organized cleanly by Category Type
 export const INITIAL_PRODUCTS = [
   {
     id: 'hsw-01',
     name: 'Tactical Flight Bomber Jacket',
-    tagline: 'Waterproof Thermal Ballistic Nylon • Quilted Lining • Velcro Patch Panels',
-    category: 'airforce',
-    sport: 'Indian Air Force (IAF)',
+    tagline: 'Waterproof Thermal Ballistic Nylon • Quilted Lining • Heavy-Duty Zippers',
+    category: 'jackets',
+    sport: 'Jackets & Outerwear',
     gender: 'Unisex',
     price: 2899,
     originalPrice: 4499,
@@ -37,7 +84,7 @@ export const INITIAL_PRODUCTS = [
     featured: true,
     videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-military-airplane-taking-off-during-sunset-41484-large.mp4',
     colors: [
-      { name: 'Air Force Navy', hex: '#1e3a8a', image: 'https://images.unsplash.com/photo-1556906781-9a412961c28c?q=80&w=800&auto=format&fit=crop' },
+      { name: 'Midnight Navy', hex: '#1e3a8a', image: 'https://images.unsplash.com/photo-1556906781-9a412961c28c?q=80&w=800&auto=format&fit=crop' },
       { name: 'Olive Green', hex: '#3f6212', image: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=800&auto=format&fit=crop' },
       { name: 'Blackout', hex: '#09090b', image: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?q=80&w=800&auto=format&fit=crop' }
     ],
@@ -48,11 +95,11 @@ export const INITIAL_PRODUCTS = [
       'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?q=80&w=800&auto=format&fit=crop',
       'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?q=80&w=800&auto=format&fit=crop'
     ],
-    description: 'High performance thermal flight bomber jacket supplied by Haryana Sports Wear, Halwara. 400D thermal ballistic nylon with chest and arm velcro panels for badges and emblems.',
+    description: 'High performance thermal outdoor bomber jacket crafted by Haryana Sports Wear, Halwara. 400D thermal ballistic nylon with quilted insulation and heavy-duty zippers.',
     techSpecs: [
       { title: 'Shell', value: '400D Water-Repellent Ballistic Nylon' },
       { title: 'Lining', value: 'Diamond quilted thermo-insulated fleece' },
-      { title: 'Velcro Zones', value: 'Chest & bicep patch panels for name and badges' },
+      { title: 'Velcro Zones', value: 'Chest & bicep utility patch panels' },
       { title: 'Zippers', value: 'Heavy duty all-brass utility zippers' }
     ],
     care: ['Gentle cycle machine wash', 'Do not iron on velcro or insignia', 'Drip dry in shade']
@@ -61,8 +108,8 @@ export const INITIAL_PRODUCTS = [
     id: 'hsw-02',
     name: 'Olive Green Parade & Training Tracksuit',
     tagline: 'Heavy Poly-Cotton • Contrast Distinct Trim • Anti-Shrink Fit',
-    category: 'army',
-    sport: 'Indian Army',
+    category: 'tracksuits',
+    sport: 'Tracksuits & Warmups',
     gender: 'Men',
     price: 2499,
     originalPrice: 3899,
@@ -96,10 +143,10 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'hsw-03',
-    name: 'Air Force Moisture-Wick PT Training Kit',
+    name: 'Sky Blue Moisture-Wick PT Training Kit',
     tagline: 'Sky Blue Dry-Tech • Sweat Defense • Breathable Athletic Fit',
-    category: 'airforce',
-    sport: 'Indian Air Force (IAF)',
+    category: 'pt-gear',
+    sport: 'Physical Training (PT) Wear',
     gender: 'Unisex',
     price: 1399,
     originalPrice: 1999,
@@ -133,10 +180,10 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'hsw-04',
-    name: 'Navy Athletic Singlet & PT Shorts Set',
-    tagline: 'Salt-Resistant Hydro-Knit • Fast Drying • Golden Anchor Insignia',
-    category: 'navy',
-    sport: 'Indian Navy',
+    name: 'Oceanic Athletic Singlet & PT Shorts Set',
+    tagline: 'Hydro-Knit Fabric • Fast Drying • Breathable Running Fit',
+    category: 'tshirts-singlets',
+    sport: 'T-Shirts & Singlets',
     gender: 'Men',
     price: 999,
     originalPrice: 1499,
@@ -151,7 +198,7 @@ export const INITIAL_PRODUCTS = [
     featured: true,
     videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-ship-sailing-in-the-ocean-at-sunset-41712-large.mp4',
     colors: [
-      { name: 'Fleet White & Navy', hex: '#ffffff', image: 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?q=80&w=800&auto=format&fit=crop' },
+      { name: 'Crisp White & Navy', hex: '#ffffff', image: 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?q=80&w=800&auto=format&fit=crop' },
       { name: 'Oceanic Navy', hex: '#0f172a', image: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?q=80&w=800&auto=format&fit=crop' }
     ],
     sizes: ['S', 'M', 'L', 'XL', '2XL'],
@@ -159,10 +206,10 @@ export const INITIAL_PRODUCTS = [
     images: [
       'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?q=80&w=800&auto=format&fit=crop'
     ],
-    description: 'Built for sports enthusiasts and naval personnel. Anti-humidity finish prevents stiffness caused by damp conditions and intense workouts.',
+    description: 'Built for runners, gym athletes, and daily training. Anti-humidity finish prevents stiffness caused by sweat and intense workouts.',
     techSpecs: [
       { title: 'Treatment', value: 'Hydro-Shield Anti-Moisture Finish' },
-      { title: 'Emblem', value: 'Reflective Golden Anchor print on left chest' },
+      { title: 'Fit', value: 'Athletic ergonomic cut' },
       { title: 'Seams', value: 'Friction-free seamless armpit routing' }
     ],
     care: ['Cold or warm wash', 'No fabric softeners needed']
@@ -172,7 +219,7 @@ export const INITIAL_PRODUCTS = [
     name: 'Tactical Athletic Compression Armour',
     tagline: 'Muscular Support • 6-Thread Flatlock Stitching • Breathable Camo',
     category: 'pt-gear',
-    sport: 'Physical Training & Conditioning',
+    sport: 'Physical Training (PT) Wear',
     gender: 'Men',
     price: 1499,
     originalPrice: 2299,
@@ -188,18 +235,18 @@ export const INITIAL_PRODUCTS = [
     videoUrl: 'https://assets.mixkit.co/videos/preview/mixkit-soldiers-running-in-tactical-formation-42202-large.mp4',
     colors: [
       { name: 'Digital Woodland Camo', hex: '#27272a', image: 'https://images.unsplash.com/photo-1548690312-e3b507d8c110?q=80&w=800&auto=format&fit=crop' },
-      { name: 'Stealth Black Commando', hex: '#000000', image: 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?q=80&w=800&auto=format&fit=crop' }
+      { name: 'Stealth Black', hex: '#000000', image: 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?q=80&w=800&auto=format&fit=crop' }
     ],
     sizes: ['S', 'M', 'L', 'XL', '2XL'],
     image: 'https://images.unsplash.com/photo-1548690312-e3b507d8c110?q=80&w=800&auto=format&fit=crop',
     images: [
       'https://images.unsplash.com/photo-1548690312-e3b507d8c110?q=80&w=800&auto=format&fit=crop'
     ],
-    description: 'Tactical base-layer engineered for Indian Special Forces (IAF Garud, Army Para SF, Navy MARCOS). Provides upper-torso muscular alignment during heavy load marches and obstacle assault drills.',
+    description: 'High-compression athletic base-layer engineered for intense track sessions, running, kabaddi, and conditioning workouts.',
     techSpecs: [
-      { title: 'Compression Power', value: '20-25 mmHg medical tactical grade' },
+      { title: 'Compression Power', value: '20-25 mmHg athletic support grade' },
       { title: 'Abrasion Pads', value: 'Reinforced forearm and elbow friction resistance' },
-      { title: 'Thermal Range', value: '-5°C cold mountain to +45°C plains' }
+      { title: 'Thermal Range', value: 'All-weather breathable stretch weave' }
     ],
     care: ['Machine wash cold', 'Line dry in shade']
   }
@@ -209,7 +256,7 @@ export const PRODUCTS = INITIAL_PRODUCTS;
 
 export const CHAMPION_STATS = [
   { value: '10,000+', label: 'Happy Customers Outfitted', sub: 'Supplying Across India' },
-  { value: 'Tri-Services', label: 'Air Force • Army • Navy', sub: 'Quality Uniforms & Sportswear' },
+  { value: 'All-Season', label: 'Tracksuits • PT Wear • Kits', sub: 'Quality Sportswear & Gear' },
   { value: 'Halwara, Ludhiana', label: 'Main Store & Dispatch Hub', sub: 'PIN 141106, Punjab' },
   { value: '9416939441', label: 'Official Phone & WhatsApp', sub: 'Instant Customer Support' }
 ];

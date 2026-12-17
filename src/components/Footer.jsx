@@ -8,7 +8,7 @@ import {
 import { useCart, OFFICIAL_PHONE } from '../context/CartContext';
 
 export default function Footer({ onNavigate }) {
-  const { setIsOrderTrackingOpen, openAuthModal, user, isAdmin, setIsAdminModalOpen } = useCart();
+  const { setIsOrderTrackingOpen, openAuthModal, user, allCategories } = useCart();
 
   return (
     <footer className="bg-[#0b1324] bg-gradient-to-r from-[#FF9933]/12 via-[#0b1324] to-[#138808]/12 text-slate-400 text-xs">
@@ -69,37 +69,22 @@ export default function Footer({ onNavigate }) {
             </div>
           </div>
 
-          {/* Product Categories */}
+          {/* Dynamic Product Categories */}
           <div className="space-y-2.5">
             <h4 className="font-display text-sm font-bold text-white uppercase tracking-wider">
-              Products
+              Categories
             </h4>
             <ul className="space-y-1.5 text-xs">
-              <li>
-                <button onClick={() => onNavigate('catalog')} className="hover:text-amber-400 transition-colors">
-                  All Products
-                </button>
-              </li>
-              <li>
-                <button onClick={() => onNavigate('airforce')} className="hover:text-amber-400 transition-colors">
-                  Air Force Apparel
-                </button>
-              </li>
-              <li>
-                <button onClick={() => onNavigate('army')} className="hover:text-amber-400 transition-colors">
-                  Army Uniforms &amp; PT
-                </button>
-              </li>
-              <li>
-                <button onClick={() => onNavigate('navy')} className="hover:text-amber-400 transition-colors">
-                  Navy Apparel
-                </button>
-              </li>
-              <li>
-                <button onClick={() => onNavigate('tracksuits')} className="hover:text-amber-400 transition-colors">
-                  Tracksuits &amp; Warmups
-                </button>
-              </li>
+              {(allCategories || []).map((cat) => (
+                <li key={cat.id}>
+                  <button
+                    onClick={() => onNavigate(cat.id === 'all' ? 'catalog' : cat.id)}
+                    className="hover:text-amber-400 transition-colors text-left"
+                  >
+                    {cat.name}
+                  </button>
+                </li>
+              ))}
             </ul>
           </div>
 

@@ -61,7 +61,7 @@ export default function CartDrawer() {
   const freeShippingPercent = Math.min(100, Math.round((cartSubtotal / freeShippingThreshold) * 100));
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden touch-none overscroll-none">
+    <div className="fixed inset-0 z-50 overflow-hidden touch-pinch-zoom overscroll-none animate-modal-fade">
       {/* Backdrop */}
       <div 
         className="absolute inset-0 bg-slate-950/85"
@@ -69,7 +69,7 @@ export default function CartDrawer() {
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
-        <div className="w-[calc(100vw-1.5rem)] sm:w-screen max-w-md bg-brand-surface border-l border-brand-border flex flex-col h-[100dvh] shadow-2xl">
+        <div className="w-[calc(100vw-1.5rem)] sm:w-screen max-w-md bg-brand-surface border-l border-brand-border flex flex-col h-[100dvh] shadow-2xl animate-drawer-left">
           
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-brand-border flex items-center justify-between bg-brand-dark/60">
@@ -84,11 +84,13 @@ export default function CartDrawer() {
             </div>
 
             <button
+              type="button"
               onClick={() => setIsCartOpen(false)}
-              className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 transition-colors flex-shrink-0"
+              className="px-3 py-1.5 min-h-[36px] flex items-center justify-center gap-1.5 rounded-full bg-slate-800 hover:bg-red-600 text-white border border-white/25 transition-colors flex-shrink-0 text-xs font-bold shadow"
               aria-label="Close cart"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
+              <span>Close</span>
             </button>
           </div>
 
@@ -120,7 +122,7 @@ export default function CartDrawer() {
 
           {/* Cart Item List */}
           <div
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y-zoom p-4 sm:p-5 space-y-4"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
             {cart.length === 0 ? (

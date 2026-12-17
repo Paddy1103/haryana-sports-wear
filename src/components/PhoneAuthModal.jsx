@@ -296,15 +296,20 @@ export default function PhoneAuthModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 touch-none overscroll-none"
+      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 touch-pinch-zoom overscroll-none animate-modal-fade"
       onClick={handleClose}
     >
       <div
-        className="relative bg-[#0f172a] border border-amber-500/40 rounded-t-3xl sm:rounded-3xl max-w-md w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
+        className="relative bg-[#0f172a] border border-amber-500/40 rounded-t-3xl sm:rounded-3xl max-w-md w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile Sheet Handle Pill */}
+        <div className="sm:hidden w-full flex justify-center pt-2 pb-1 bg-amber-500 flex-shrink-0">
+          <div className="w-10 h-1 rounded-full bg-slate-950/35" />
+        </div>
+
         {/* Solid Crisp Header */}
-        <div className="flex-shrink-0 bg-gradient-to-r from-amber-500 to-yellow-500 px-6 py-4 flex items-center justify-between text-slate-950 font-display">
+        <div className="flex-shrink-0 bg-gradient-to-r from-amber-500 to-yellow-500 px-5 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between text-slate-950 font-display">
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="w-6 h-6 text-slate-950 flex-shrink-0" />
             <div>
@@ -319,16 +324,17 @@ export default function PhoneAuthModal() {
           <button
             type="button"
             onClick={handleClose}
-            className="w-9 h-9 flex items-center justify-center rounded-full bg-black/15 hover:bg-black/25 text-slate-950 transition-colors flex-shrink-0"
+            className="px-3 py-1.5 min-h-[34px] flex items-center justify-center gap-1 rounded-full bg-slate-950/90 hover:bg-slate-950 text-amber-300 border border-slate-950/30 transition-colors flex-shrink-0 text-xs font-sans font-bold shadow"
             aria-label="Close Login Modal"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
+            <span>Close</span>
           </button>
         </div>
 
         {/* Scrollable Body */}
         <div
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-6"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y-zoom p-6"
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
           {error && (

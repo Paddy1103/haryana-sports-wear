@@ -28,12 +28,12 @@ function MainContent() {
     if (destination === 'home') {
       setActiveSection('home');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (['catalog', 'airforce', 'army', 'navy', 'tracksuits', 'pt-gear'].includes(destination)) {
+    } else if (destination === 'wishlist') {
+      setIsWishlistOpen(true);
+    } else if (destination) {
       setActiveCategory(destination === 'catalog' ? 'all' : destination);
       setActiveSection('catalog');
       scrollToSection('catalog-section');
-    } else if (destination === 'wishlist') {
-      setIsWishlistOpen(true);
     }
   };
 

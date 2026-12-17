@@ -14,6 +14,42 @@ const DEFAULT_COUPONS = [
   { code: 'SOLDIER', type: 'flat', value: 200, description: '₹200 Off for Service Personnel', active: true }
 ];
 
+const DEFAULT_CATEGORY_TYPES = [
+  { id: 'tracksuits', name: 'Tracksuits & Warmups', icon: 'Layers' },
+  { id: 'pt-gear', name: 'Physical Training (PT) Wear', icon: 'Dumbbell' },
+  { id: 'jackets', name: 'Jackets & Outerwear', icon: 'Flame' },
+  { id: 'tshirts-singlets', name: 'T-Shirts & Singlets', icon: 'Activity' },
+  { id: 'shorts-lowers', name: 'Shorts & Track Pants', icon: 'Package' }
+];
+
+function slugifyCategoryId(raw) {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
+
+function sanitizeCategoryTypes(rawList) {
+  if (!Array.isArray(rawList)) return [...DEFAULT_CATEGORY_TYPES];
+  const seenIds = new Set();
+  const clean = [];
+  const allowedIcons = new Set(['Layers', 'Dumbbell', 'Flame', 'Activity', 'Package', 'Shield', 'Tag']);
+  for (const item of rawList) {
+    const name = String(item?.name || '').trim().slice(0, 48);
+    if (!name || name.toLowerCase() === 'all products' || name.toLowerCase() === 'all') continue;
+    const baseId = slugifyCategoryId(item?.id || name);
+    if (!baseId || baseId === 'all' || seenIds.has(baseId)) continue;
+    seenIds.add(baseId);
+    const icon = allowedIcons.has(item?.icon) ? item.icon : 'Tag';
+    clean.push({ id: baseId, name, icon });
+    if (clean.length >= 30) break;
+  }
+  return clean;
+}
+
 function sanitizeCouponsList(rawList) {
   if (!Array.isArray(rawList)) return [];
   const seen = new Set();
@@ -74,6 +110,7 @@ export default async function handler(req, res) {
     let upiWebhookSecret = getDefaultWebhookSecret();
     let otpOnceOnly = true;
     let savedUpiIds = [];
+    let categoryTypes = [...DEFAULT_CATEGORY_TYPES];
     const isAdminReq = verifyAdminRequest(req);
 
     if (supabase) {
@@ -90,7 +127,8 @@ export default async function handler(req, res) {
             'auto_upi_enabled',
             'upi_webhook_secret',
             'otp_once_only',
-            'saved_upi_ids'
+            'saved_upi_ids',
+            'category_types'
           ]);
 
         if (Array.isArray(data)) {
@@ -128,6 +166,14 @@ export default async function handler(req, res) {
                 // ignore invalid saved_upi_ids json
               }
             }
+            if (row.key === 'category_types' && row.value) {
+              try {
+                const parsed = JSON.parse(row.value);
+                if (Array.isArray(parsed)) categoryTypes = sanitizeCategoryTypes(parsed);
+              } catch {
+                // keep default category types if json invalid
+              }
+            }
           }
         }
       } catch {
@@ -146,6 +192,7 @@ export default async function handler(req, res) {
       coupons,
       autoUpiEnabled,
       otpOnceOnly,
+      categoryTypes,
       ...(isAdminReq ? { upiWebhookSecret, savedUpiIds: normalizedSavedUpis } : {})
     });
   }
@@ -240,6 +287,16 @@ export default async function handler(req, res) {
         });
       }
 
+      let sanitizedCategoryTypes;
+      if (body.categoryTypes !== undefined) {
+        sanitizedCategoryTypes = sanitizeCategoryTypes(body.categoryTypes);
+        rows.push({
+          key: 'category_types',
+          value: JSON.stringify(sanitizedCategoryTypes),
+          updated_at: now
+        });
+      }
+
       if (rows.length === 0) {
         return res.status(400).json({ error: 'No settings provided to update.' });
       }
@@ -260,7 +317,8 @@ export default async function handler(req, res) {
         autoUpiEnabled: body.autoUpiEnabled,
         upiWebhookSecret: body.upiWebhookSecret,
         otpOnceOnly: body.otpOnceOnly,
-        savedUpiIds: sanitizedSavedUpiIds
+        savedUpiIds: sanitizedSavedUpiIds,
+        categoryTypes: sanitizedCategoryTypes
       });
     } catch (err) {
       console.error('[/api/settings] error:', err);

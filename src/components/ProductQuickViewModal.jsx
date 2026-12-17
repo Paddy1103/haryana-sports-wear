@@ -13,9 +13,18 @@ import {
   ChevronRight,
   ChevronLeft,
   Video,
-  Play
+  Play,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw as ResetIcon
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+
+const DEFAULT_CARE_INSTRUCTIONS = [
+  'Machine wash cold (30°C) with mild detergent',
+  'Dry in shade; avoid prolonged harsh sunlight',
+  'Do not bleach or iron over prints and badges'
+];
 
 export default function ProductQuickViewModal() {
   const { 
@@ -25,8 +34,11 @@ export default function ProductQuickViewModal() {
     toggleWishlist, 
     isWishlisted,
     setIsCheckoutOpen,
-    requireAuth
+    requireAuth,
+    getProductCategoryLabel
   } = useCart();
+
+  const categoryLabel = getProductCategoryLabel ? getProductCategoryLabel(quickViewProduct) : (quickViewProduct?.sport || quickViewProduct?.category || '');
 
   const [activeImage, setActiveImage] = useState('');
   const [selectedColor, setSelectedColor] = useState(null);
@@ -35,7 +47,13 @@ export default function ProductQuickViewModal() {
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [activeTab, setActiveTab] = useState('specs'); // 'specs', 'care', 'reviews'
   const [mediaMode, setMediaMode] = useState('photo'); // 'photo' or 'video'
+  const [isZoomOpen, setIsZoomOpen] = useState(false);
+  const [zoomScale, setZoomScale] = useState(1);
+  const [zoomOffset, setZoomOffset] = useState({ x: 0, y: 0 });
+  const [isDraggingZoom, setIsDraggingZoom] = useState(false);
   const galleryRef = useRef(null);
+  const dragStartRef = useRef({ x: 0, y: 0, origX: 0, origY: 0 });
+  const lastTapRef = useRef(0);
 
   const galleryImages = useMemo(() => {
     if (!quickViewProduct) return [];
@@ -55,6 +73,9 @@ export default function ProductQuickViewModal() {
       setShowSizeGuide(false);
       setActiveTab('specs');
       setMediaMode('photo');
+      setIsZoomOpen(false);
+      setZoomScale(1);
+      setZoomOffset({ x: 0, y: 0 });
       if (galleryRef.current) {
         galleryRef.current.scrollTo({ left: 0, behavior: 'instant' });
       }
@@ -64,6 +85,32 @@ export default function ProductQuickViewModal() {
   if (!quickViewProduct || quickViewProduct.isPaused) return null;
 
   const activePhotoIndex = Math.max(0, galleryImages.indexOf(activeImage));
+  const openSinglePhotoZoom = (imgUrl) => {
+    if (imgUrl) setActiveImage(imgUrl);
+    setZoomScale(1);
+    setZoomOffset({ x: 0, y: 0 });
+    setIsZoomOpen(true);
+  };
+
+  const applyZoomDelta = (delta) => {
+    setZoomScale(prev => {
+      const next = Math.max(1, Math.min(4, Number((prev + delta).toFixed(2))));
+      if (next <= 1) {
+        setZoomOffset({ x: 0, y: 0 });
+      }
+      return next;
+    });
+  };
+
+  const handleZoomToggleTap = () => {
+    setZoomScale(prev => {
+      if (prev > 1.2) {
+        setZoomOffset({ x: 0, y: 0 });
+        return 1;
+      }
+      return 2.25;
+    });
+  };
   const scrollToPhoto = (idx) => {
     const clamped = Math.max(0, Math.min(galleryImages.length - 1, idx));
     const targetUrl = galleryImages[clamped];
@@ -114,36 +161,43 @@ export default function ProductQuickViewModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 touch-none overscroll-none"
+      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 touch-pinch-zoom overscroll-none animate-modal-fade"
       onClick={() => setQuickViewProduct(null)}
     >
       {/* Modal Card */}
       <div
-        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-4xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
+        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-4xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile Sheet Handle Pill */}
+        <div className="sm:hidden w-full flex justify-center pt-2 pb-1 bg-brand-dark flex-shrink-0">
+          <div className="w-10 h-1 rounded-full bg-slate-600/80" />
+        </div>
+
         {/* Fixed Header Bar for Easy Mobile Close */}
-        <div className="flex-shrink-0 px-5 py-3.5 border-b border-brand-border bg-brand-dark flex items-center justify-between gap-3">
+        <div className="flex-shrink-0 px-4 sm:px-5 py-3 border-b border-brand-border bg-brand-dark flex items-center justify-between gap-3">
           <div className="min-w-0">
             <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 block">
-              {quickViewProduct.sport}
+              {categoryLabel}
             </span>
             <h3 className="font-display text-sm sm:text-base font-bold text-white uppercase truncate">
               {quickViewProduct.name}
             </h3>
           </div>
           <button
+            type="button"
             onClick={() => setQuickViewProduct(null)}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 transition-colors flex-shrink-0"
+            className="px-3 py-1.5 min-h-[36px] flex items-center justify-center gap-1.5 rounded-full bg-slate-800 hover:bg-red-600 text-white border border-white/25 transition-colors flex-shrink-0 text-xs font-bold shadow"
             aria-label="Close modal"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
+            <span>Close</span>
           </button>
         </div>
 
         {/* Scrollable Modal Body */}
         <div
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y-zoom"
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 p-5 sm:p-8">
@@ -201,10 +255,14 @@ export default function ProductQuickViewModal() {
                     }
                   }}
                   className="w-full h-full flex overflow-x-auto snap-x snap-mandatory scrollbar-none"
-                  style={{ touchAction: 'pan-x pan-y', overscrollBehaviorX: 'contain', WebkitOverflowScrolling: 'touch' }}
+                  style={{ touchAction: 'pan-x pan-y pinch-zoom', overscrollBehaviorX: 'contain', WebkitOverflowScrolling: 'touch' }}
                 >
                   {galleryImages.map((imgUrl, idx) => (
-                    <div key={`${imgUrl}-${idx}`} className="w-full h-full flex-shrink-0 snap-center snap-always">
+                    <div
+                      key={`${imgUrl}-${idx}`}
+                      onClick={() => openSinglePhotoZoom(imgUrl)}
+                      className="w-full h-full flex-shrink-0 snap-center snap-always cursor-zoom-in"
+                    >
                       <img
                         src={imgUrl}
                         alt={`${quickViewProduct.name} photo ${idx + 1}`}
@@ -218,8 +276,22 @@ export default function ProductQuickViewModal() {
                 <img
                   src={activeImage}
                   alt={quickViewProduct.name}
-                  className="w-full h-full object-cover object-center"
+                  onClick={() => openSinglePhotoZoom(activeImage)}
+                  className="w-full h-full object-cover object-center cursor-zoom-in"
                 />
+              )}
+
+              {/* Open Single-Photo Zoom Viewer Button */}
+              {mediaMode === 'photo' && (
+                <button
+                  type="button"
+                  onClick={() => openSinglePhotoZoom(activeImage)}
+                  className="absolute bottom-3 right-3 px-2.5 py-1.5 rounded-xl bg-black/75 hover:bg-amber-500 text-white hover:text-slate-950 border border-white/20 text-[11px] font-bold flex items-center gap-1.5 shadow-lg backdrop-blur-sm transition-colors z-10"
+                  title="Open single photo with Zoom In / Zoom Out"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                  <span>Zoom Photo</span>
+                </button>
               )}
 
               {quickViewProduct.badge && (
@@ -307,9 +379,9 @@ export default function ProductQuickViewModal() {
           <div className="md:col-span-6 flex flex-col justify-between space-y-4">
             
             <div>
-              {/* Category & Sport */}
+              {/* Category Type */}
               <div className="flex items-center justify-between text-xs text-slate-400 font-bold mb-1">
-                <span className="uppercase text-amber-400 tracking-wider font-extrabold">{quickViewProduct.sport}</span>
+                <span className="uppercase text-amber-400 tracking-wider font-extrabold">{categoryLabel}</span>
                 <span>{quickViewProduct.gender} • Official Match Spec</span>
               </div>
 
@@ -481,7 +553,10 @@ export default function ProductQuickViewModal() {
                     </div>
                   ) : (
                     <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-300">
-                      {quickViewProduct.care?.map((c, i) => (
+                      {(quickViewProduct.care && quickViewProduct.care.length > 0
+                        ? quickViewProduct.care
+                        : DEFAULT_CARE_INSTRUCTIONS
+                      ).map((c, i) => (
                         <li key={i}>{c}</li>
                       ))}
                     </ul>
@@ -526,6 +601,172 @@ export default function ProductQuickViewModal() {
         </div>
 
       </div>
+
+      {/* Single-Photo Fullscreen Zoom Viewer (Zoom In / Zoom Out + Pan) */}
+      {isZoomOpen && (
+        <div
+          className="fixed inset-0 z-[60] bg-slate-950/95 flex flex-col touch-pinch-zoom overscroll-none animate-modal-fade"
+          onClick={() => setIsZoomOpen(false)}
+        >
+          {/* Top Zoom Header */}
+          <div
+            className="flex-shrink-0 px-4 py-3 bg-slate-900/95 border-b border-white/10 flex items-center justify-between gap-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                Single Photo View {galleryImages.length > 1 ? `• ${activePhotoIndex + 1} of ${galleryImages.length}` : ''}
+              </p>
+              <h4 className="font-display text-xs sm:text-sm font-bold text-white uppercase truncate">
+                {quickViewProduct.name}
+              </h4>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsZoomOpen(false)}
+              className="px-3.5 py-1.5 min-h-[36px] rounded-full bg-red-600 hover:bg-red-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg flex-shrink-0"
+              aria-label="Close photo zoom view"
+            >
+              <X className="w-4 h-4" />
+              <span>Close Photo</span>
+            </button>
+          </div>
+
+          {/* Single Photo Interactive Canvas */}
+          <div
+            className="flex-1 min-h-0 relative overflow-hidden flex items-center justify-center p-3 select-none"
+            onClick={(e) => e.stopPropagation()}
+            onWheel={(e) => {
+              e.preventDefault();
+              applyZoomDelta(e.deltaY < 0 ? 0.35 : -0.35);
+            }}
+            onPointerDown={(e) => {
+              if (e.button !== 0 && e.pointerType === 'mouse') return;
+              const now = Date.now();
+              if (now - lastTapRef.current < 260) {
+                lastTapRef.current = 0;
+                handleZoomToggleTap();
+                return;
+              }
+              lastTapRef.current = now;
+              if (zoomScale <= 1) return;
+              setIsDraggingZoom(true);
+              dragStartRef.current = {
+                x: e.clientX,
+                y: e.clientY,
+                origX: zoomOffset.x,
+                origY: zoomOffset.y
+              };
+            }}
+            onPointerMove={(e) => {
+              if (!isDraggingZoom || zoomScale <= 1) return;
+              const dx = e.clientX - dragStartRef.current.x;
+              const dy = e.clientY - dragStartRef.current.y;
+              setZoomOffset({
+                x: dragStartRef.current.origX + dx,
+                y: dragStartRef.current.origY + dy
+              });
+            }}
+            onPointerUp={() => setIsDraggingZoom(false)}
+            onPointerCancel={() => setIsDraggingZoom(false)}
+          >
+            <img
+              src={activeImage}
+              alt={`${quickViewProduct.name} zoomed photo`}
+              draggable={false}
+              style={{
+                transform: `translate(${zoomOffset.x}px, ${zoomOffset.y}px) scale(${zoomScale})`,
+                transition: isDraggingZoom ? 'none' : 'transform 160ms ease-out',
+                touchAction: zoomScale > 1 ? 'none' : 'pinch-zoom'
+              }}
+              className={`max-w-full max-h-full object-contain rounded-xl shadow-2xl ${
+                zoomScale > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
+              }`}
+            />
+
+            {galleryImages.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextIdx = activePhotoIndex === 0 ? galleryImages.length - 1 : activePhotoIndex - 1;
+                    setZoomScale(1);
+                    setZoomOffset({ x: 0, y: 0 });
+                    scrollToPhoto(nextIdx);
+                  }}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/75 hover:bg-amber-500 text-white hover:text-slate-950 border border-white/20 flex items-center justify-center shadow-lg transition-colors"
+                  aria-label="Previous photo"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextIdx = (activePhotoIndex + 1) % galleryImages.length;
+                    setZoomScale(1);
+                    setZoomOffset({ x: 0, y: 0 });
+                    scrollToPhoto(nextIdx);
+                  }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/75 hover:bg-amber-500 text-white hover:text-slate-950 border border-white/20 flex items-center justify-center shadow-lg transition-colors"
+                  aria-label="Next photo"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* Bottom Zoom In / Zoom Out Controls Bar */}
+          <div
+            className="flex-shrink-0 px-4 py-3 bg-slate-900/95 border-t border-white/10 safe-bottom flex flex-col items-center gap-2.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => applyZoomDelta(-0.5)}
+                disabled={zoomScale <= 1}
+                className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-white border border-white/15 text-xs font-bold flex items-center gap-1.5"
+              >
+                <ZoomOut className="w-4 h-4 text-amber-400" />
+                <span>Zoom Out</span>
+              </button>
+
+              <span className="px-3 py-2 rounded-xl bg-slate-950 border border-amber-500/40 text-amber-300 text-xs font-extrabold min-w-[68px] text-center">
+                {Math.round(zoomScale * 100)}%
+              </span>
+
+              <button
+                type="button"
+                onClick={() => applyZoomDelta(0.5)}
+                disabled={zoomScale >= 4}
+                className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow"
+              >
+                <ZoomIn className="w-4 h-4" />
+                <span>Zoom In</span>
+              </button>
+
+              {zoomScale > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setZoomScale(1);
+                    setZoomOffset({ x: 0, y: 0 });
+                  }}
+                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/15 text-xs font-bold flex items-center gap-1"
+                >
+                  <ResetIcon className="w-3.5 h-3.5" />
+                  <span>Reset 1x</span>
+                </button>
+              )}
+            </div>
+
+            <p className="text-[11px] text-slate-400 text-center">
+              Double-tap photo or use Zoom In / Zoom Out • Drag to move when zoomed
+            </p>
+          </div>
+        </div>
+      )}
 
     </div>
   );

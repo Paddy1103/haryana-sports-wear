@@ -23,7 +23,7 @@ export default function Hero({ onExploreCatalog }) {
                   HARYANA <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500">SPORTS WEAR</span>
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-300 mt-2 max-w-2xl mx-auto lg:mx-0 font-medium">
-                  Premium Defence Uniforms &amp; Tactical Sportswear crafted for Air Force, Army, Navy &amp; Athletic Training.
+                  Premium Tracksuits, Jackets, PT Wear &amp; Athletic Sportswear crafted for peak performance and everyday comfort.
                 </p>
               </div>
 

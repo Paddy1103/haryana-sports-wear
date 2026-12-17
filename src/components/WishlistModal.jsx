@@ -3,7 +3,7 @@ import { X, Heart, ShoppingBag, Trash2, ArrowRight } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 
 export default function WishlistModal({ isOpen, onClose }) {
-  const { wishlist, toggleWishlist, addToCart, setQuickViewProduct, liveProducts, products } = useCart();
+  const { wishlist, toggleWishlist, addToCart, setQuickViewProduct, liveProducts, products, getProductCategoryLabel } = useCart();
 
   if (!isOpen) return null;
 
@@ -12,13 +12,18 @@ export default function WishlistModal({ isOpen, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 touch-none overscroll-none"
+      className="fixed inset-0 z-50 bg-slate-950/90 flex items-end sm:items-center justify-center p-0 sm:p-6 touch-pinch-zoom overscroll-none animate-modal-fade"
       onClick={onClose}
     >
       <div
-        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
+        className="relative bg-brand-surface border border-brand-border rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl animate-sheet-up"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile Sheet Handle Pill */}
+        <div className="sm:hidden w-full flex justify-center pt-2 pb-1 bg-brand-dark flex-shrink-0">
+          <div className="w-10 h-1 rounded-full bg-slate-600/80" />
+        </div>
+
         {/* Header */}
         <div className="flex-shrink-0 p-4 sm:p-5 border-b border-brand-border bg-brand-dark flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -29,17 +34,19 @@ export default function WishlistModal({ isOpen, onClose }) {
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="w-10 h-10 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15 transition-colors flex-shrink-0"
+            className="px-3 py-1.5 min-h-[36px] flex items-center justify-center gap-1.5 rounded-full bg-slate-800 hover:bg-red-600 text-white border border-white/25 transition-colors flex-shrink-0 text-xs font-bold shadow"
             aria-label="Close Wishlist"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
+            <span>Close</span>
           </button>
         </div>
 
         {/* Content */}
         <div
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-5 space-y-3"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y-zoom p-5 space-y-3"
           style={{ WebkitOverflowScrolling: 'touch' }}
         >
           {wishlistedProducts.length === 0 ? (
@@ -69,7 +76,9 @@ export default function WishlistModal({ isOpen, onClose }) {
                     className="w-16 h-16 object-cover rounded-xl bg-slate-900 flex-shrink-0"
                   />
                   <div className="min-w-0">
-                    <span className="text-[10px] text-amber-400 font-bold uppercase">{prod.sport}</span>
+                    <span className="text-[10px] text-amber-400 font-bold uppercase">
+                      {getProductCategoryLabel ? getProductCategoryLabel(prod) : prod.sport}
+                    </span>
                     <h4 className="font-display text-sm font-bold text-white uppercase truncate">
                       {prod.name}
                     </h4>

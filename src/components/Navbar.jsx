@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { 
   Shield, 
   ShoppingBag, 
@@ -42,7 +42,10 @@ export default function Navbar({ onNavigate, activeSection }) {
     openAuthModal,
     isAdmin, 
     setIsAdminModalOpen,
-    setCatalogSearch
+    setCatalogSearch,
+    allCategories,
+    categoryTypes,
+    getProductCategoryLabel
   } = useCart();
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -114,12 +117,16 @@ export default function Navbar({ onNavigate, activeSection }) {
 
   const catalogProducts = liveProducts || (products || []).filter(p => !p.isPaused);
   const trimmedQuery = searchQuery.trim().toLowerCase();
+  const matchingCategories = trimmedQuery === '' ? [] : (categoryTypes || []).filter(c =>
+    c.name.toLowerCase().includes(trimmedQuery)
+  );
   const allSearchMatches = trimmedQuery === '' ? [] : catalogProducts.filter(p => {
+    const catLabel = getProductCategoryLabel ? getProductCategoryLabel(p) : p.category;
     const haystack = [
       p.name,
       p.tagline,
       p.category,
-      p.sport,
+      catLabel,
       p.description,
       ...(p.sizes || []),
       ...(p.colors || []).map(c => c.name)
@@ -130,7 +137,10 @@ export default function Navbar({ onNavigate, activeSection }) {
     return haystack.includes(trimmedQuery);
   });
   const searchResults = allSearchMatches.slice(0, 5);
-  const NAVBAR_POPULAR_SEARCHES = ['Air Force', 'Army', 'Navy', 'Tracksuit', 'PT'];
+  const NAVBAR_POPULAR_SEARCHES = useMemo(() => {
+    const catTerms = (categoryTypes || []).slice(0, 4).map(c => c.name.split('&')[0].trim());
+    return Array.from(new Set([...catTerms, 'Tracksuit', 'Jacket', 'PT'].filter(Boolean))).slice(0, 5);
+  }, [categoryTypes]);
 
   const handleSelectSearchResult = (product) => {
     setQuickViewProduct(product);
@@ -159,7 +169,7 @@ export default function Navbar({ onNavigate, activeSection }) {
               <span className="flex-1 bg-[#138808]" />
             </span>
             <Shield className="w-3.5 h-3.5 text-[#FF9933] flex-shrink-0" />
-            <span className="truncate text-white">Defence Uniforms &amp; Sportswear</span>
+            <span className="truncate text-white">Premium Sportswear &amp; Athletic Apparel</span>
             <span className="hidden md:inline text-slate-500">•</span>
             <span className="hidden md:inline text-slate-300 font-normal">Halwara, Ludhiana (141106)</span>
           </div>
@@ -267,8 +277,32 @@ export default function Navbar({ onNavigate, activeSection }) {
                           ))}
                         </div>
                       </div>
-                    ) : searchResults.length > 0 ? (
+                    ) : searchResults.length > 0 || matchingCategories.length > 0 ? (
                       <>
+                        {matchingCategories.length > 0 && (
+                          <div className="p-2 border-b border-brand-border/60 bg-slate-900/70">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                              Categories ({matchingCategories.length})
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {matchingCategories.map(cat => (
+                                <button
+                                  key={cat.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSearchQuery('');
+                                    setCatalogSearch('');
+                                    setIsSearchOpen(false);
+                                    onNavigate(cat.id);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 text-[11px] font-bold border border-amber-500/40 transition-colors"
+                                >
+                                  {cat.name} →
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                         <div className="p-2 border-b border-brand-border text-[11px] font-semibold text-amber-300 uppercase tracking-wider flex items-center justify-between">
                           <span>Matches ({allSearchMatches.length})</span>
                           <button
@@ -296,7 +330,13 @@ export default function Navbar({ onNavigate, activeSection }) {
                               />
                               <div className="flex-1 min-w-0">
                                 <p className="text-xs font-semibold text-white truncate">{prod.name}</p>
-                                <p className="text-[11px] text-brand-gold font-bold">₹{prod.price} <span className="text-slate-500 line-through text-[10px]">₹{prod.originalPrice}</span></p>
+                                <p className="text-[11px] text-slate-400 truncate">
+                                  {getProductCategoryLabel ? getProductCategoryLabel(prod) : prod.category} •{' '}
+                                  <span className="text-brand-gold font-bold">₹{prod.price}</span>{' '}
+                                  {prod.originalPrice && (
+                                    <span className="text-slate-500 line-through text-[10px]">₹{prod.originalPrice}</span>
+                                  )}
+                                </p>
                               </div>
                               <ChevronRight className="w-4 h-4 text-slate-500" />
                             </div>
@@ -521,52 +561,21 @@ export default function Navbar({ onNavigate, activeSection }) {
         {/* Desktop Secondary Navigation Strip (Clean single-line links, zero logo overlap) */}
         <div className="hidden lg:block border-t border-slate-800/80 bg-[#0f172a]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center justify-between gap-4">
-            <nav className="flex items-center gap-1 xl:gap-2 overflow-x-auto scrollbar-none">
-              <button
-                onClick={() => onNavigate('catalog')}
-                className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold whitespace-nowrap transition-colors ${
-                  activeSection === 'catalog' 
-                    ? 'text-brand-gold bg-brand-dark border border-amber-500/30' 
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-                }`}
-              >
-                All Products
-              </button>
-
-              <button
-                onClick={() => onNavigate('airforce')}
-                className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 whitespace-nowrap transition-colors"
-              >
-                Air Force Apparel
-              </button>
-
-              <button
-                onClick={() => onNavigate('army')}
-                className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 whitespace-nowrap transition-colors"
-              >
-                Army Uniforms & PT
-              </button>
-
-              <button
-                onClick={() => onNavigate('navy')}
-                className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 whitespace-nowrap transition-colors"
-              >
-                Navy Apparel
-              </button>
-
-              <button
-                onClick={() => onNavigate('tracksuits')}
-                className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 whitespace-nowrap transition-colors"
-              >
-                Tracksuits &amp; Warmups
-              </button>
-
-              <button
-                onClick={() => onNavigate('pt-gear')}
-                className="px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/60 whitespace-nowrap transition-colors"
-              >
-                PT Wear
-              </button>
+            {/* Dynamic Desktop Category Links */}
+            <nav className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
+              {(allCategories || []).map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => onNavigate(cat.id === 'all' ? 'catalog' : cat.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs xl:text-sm font-semibold whitespace-nowrap transition-colors flex-shrink-0 ${
+                    cat.id === 'all' && activeSection === 'catalog'
+                      ? 'text-brand-gold bg-brand-dark border border-amber-500/30'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                  }`}
+                >
+                  {cat.name}
+                </button>
+              ))}
             </nav>
 
             <div className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-[11px] font-bold text-amber-300 whitespace-nowrap flex-shrink-0">
@@ -589,7 +598,7 @@ export default function Navbar({ onNavigate, activeSection }) {
                   setSearchQuery(e.target.value);
                   setCatalogSearch(e.target.value);
                 }}
-                placeholder="Search IAF jacket, PT kit, camo..."
+                placeholder="Search tracksuits, PT wear, jackets..."
                 className="w-full pl-9 pr-9 py-2 bg-brand-dark border border-amber-500/50 rounded-xl text-base sm:text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
               />
               {searchQuery ? (
@@ -630,8 +639,27 @@ export default function Navbar({ onNavigate, activeSection }) {
                   </button>
                 ))}
               </div>
-            ) : searchResults.length > 0 ? (
+            ) : searchResults.length > 0 || matchingCategories.length > 0 ? (
               <div className="mt-2 bg-brand-card border border-brand-border rounded-xl shadow-2xl overflow-hidden divide-y divide-brand-border/40">
+                {matchingCategories.length > 0 && (
+                  <div className="p-2 bg-slate-900/70 flex flex-wrap gap-1.5">
+                    {matchingCategories.map(cat => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => {
+                          setSearchQuery('');
+                          setCatalogSearch('');
+                          setIsMobileSearchOpen(false);
+                          onNavigate(cat.id);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-[11px] font-bold border border-amber-500/40"
+                      >
+                        {cat.name} →
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="p-2 flex items-center justify-between text-[10px] font-semibold text-amber-300 uppercase tracking-wider">
                   <span>Matching Products ({allSearchMatches.length})</span>
                   <button
@@ -658,8 +686,9 @@ export default function Navbar({ onNavigate, activeSection }) {
                     />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold text-white truncate">{prod.name}</p>
-                      <p className="text-[11px] text-brand-gold font-bold">
-                        ₹{prod.price} <span className="text-slate-500 line-through text-[10px]">₹{prod.originalPrice}</span>
+                      <p className="text-[11px] text-slate-400 truncate">
+                        {getProductCategoryLabel ? getProductCategoryLabel(prod) : prod.category} •{' '}
+                        <span className="text-brand-gold font-bold">₹{prod.price}</span>
                       </p>
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-500" />
@@ -687,11 +716,11 @@ export default function Navbar({ onNavigate, activeSection }) {
         {/* 4. MOBILE NAVIGATION DRAWER (Fixed Overlay Sheet — never pushes navbar or page) */}
         {isMobileMenuOpen && (
           <div
-            className="lg:hidden fixed inset-0 z-50 bg-slate-950/85 flex flex-col justify-start touch-none overscroll-none"
+            className="lg:hidden fixed inset-0 z-50 bg-slate-950/85 flex flex-col justify-start touch-pinch-zoom overscroll-none animate-modal-fade"
             onClick={() => setIsMobileMenuOpen(false)}
           >
             <div
-              className="bg-brand-surface border-b border-brand-border w-full max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
+              className="bg-brand-surface border-b border-brand-border w-full max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl animate-drawer-down"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex-shrink-0 px-4 py-3 bg-brand-dark border-b border-brand-border flex items-center justify-between">
@@ -701,14 +730,15 @@ export default function Navbar({ onNavigate, activeSection }) {
                 <button
                   type="button"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="w-9 h-9 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 text-white border border-white/15"
+                  className="px-3 py-1.5 min-h-[34px] flex items-center justify-center gap-1 rounded-full bg-slate-800 hover:bg-red-600 text-white border border-white/25 text-xs font-bold shadow"
                   aria-label="Close Menu"
                 >
                   <X className="w-4 h-4" />
+                  <span>Close</span>
                 </button>
               </div>
               <div
-                className="flex-1 min-h-0 px-4 py-4 space-y-3.5 overflow-y-auto overscroll-contain touch-pan-y"
+                className="flex-1 min-h-0 px-4 py-4 space-y-3.5 overflow-y-auto overscroll-contain touch-pan-y-zoom"
                 style={{ WebkitOverflowScrolling: 'touch' }}
               >
             
@@ -739,7 +769,7 @@ export default function Navbar({ onNavigate, activeSection }) {
                     setSearchQuery(e.target.value);
                     setCatalogSearch(e.target.value);
                   }}
-                  placeholder="Search IAF jacket, PT kit, camo..."
+                  placeholder="Search tracksuits, PT wear, jackets..."
                   className="w-full pl-9 pr-8 py-2.5 bg-brand-dark border border-brand-border rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-brand-gold"
                 />
                 {searchQuery && (
@@ -782,36 +812,27 @@ export default function Navbar({ onNavigate, activeSection }) {
               )}
             </div>
 
-            {/* Category Quick Cards (2x2 Grid) */}
-            <div className="grid grid-cols-2 gap-2 pt-1">
-              <button
-                onClick={() => { onNavigate('airforce'); setIsMobileMenuOpen(false); }}
-                className="p-3 text-left bg-slate-800/60 hover:bg-slate-800 rounded-xl font-semibold text-xs text-white border border-sky-500/30 flex items-center justify-between"
-              >
-                <span>✈️ Air Force Apparel</span>
-                <ChevronRight className="w-3.5 h-3.5 text-sky-400" />
-              </button>
-              <button
-                onClick={() => { onNavigate('army'); setIsMobileMenuOpen(false); }}
-                className="p-3 text-left bg-slate-800/60 hover:bg-slate-800 rounded-xl font-semibold text-xs text-white border border-emerald-500/30 flex items-center justify-between"
-              >
-                <span>🪖 Army Uniforms & PT</span>
-                <ChevronRight className="w-3.5 h-3.5 text-emerald-400" />
-              </button>
-              <button
-                onClick={() => { onNavigate('navy'); setIsMobileMenuOpen(false); }}
-                className="p-3 text-left bg-slate-800/60 hover:bg-slate-800 rounded-xl font-semibold text-xs text-white border border-blue-500/30 flex items-center justify-between"
-              >
-                <span>⚓ Navy Apparel</span>
-                <ChevronRight className="w-3.5 h-3.5 text-blue-400" />
-              </button>
-              <button
-                onClick={() => { onNavigate('catalog'); setIsMobileMenuOpen(false); }}
-                className="p-3 text-left bg-slate-800/60 hover:bg-slate-800 rounded-xl font-semibold text-xs text-white border border-brand-border flex items-center justify-between"
-              >
-                <span>🛡️ All Products</span>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-              </button>
+            {/* Dynamic All Category Quick Cards (2-col grid) */}
+            <div className="space-y-1.5 pt-1">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Shop By Category ({(allCategories || []).length})
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {(allCategories || []).map((cat) => (
+                  <button
+                    key={cat.id}
+                    onClick={() => { onNavigate(cat.id === 'all' ? 'catalog' : cat.id); setIsMobileMenuOpen(false); }}
+                    className={`p-3 text-left rounded-xl font-semibold text-xs text-white border flex items-center justify-between gap-1 ${
+                      cat.id === 'all'
+                        ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                        : 'bg-slate-800/60 hover:bg-slate-800 border-brand-border'
+                    }`}
+                  >
+                    <span className="truncate">{cat.name}</span>
+                    <ChevronRight className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* User Login & Admin Actions */}
