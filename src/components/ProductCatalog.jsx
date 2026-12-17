@@ -205,35 +205,35 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
   const isFiltered = Boolean(catalogSearch.trim()) || selectedCategory !== 'all' || selectedGender !== 'All' || maxPrice < catalogMaxLimit;
 
   return (
-    <section id="catalog-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 scroll-mt-32">
+    <section id="catalog-section" className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-8 sm:pb-10 scroll-mt-24">
       
-      {/* Section Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
-        <div>
-          <div className="flex items-center gap-2 text-amber-700 text-xs font-extrabold uppercase tracking-widest mb-1">
+      {/* Compact Single-Row Section Header & Controls so Products appear immediately on landing */}
+      <div className="flex items-center justify-between gap-2 mb-2.5 sm:mb-4">
+        <div className="min-w-0">
+          <div className="hidden sm:flex items-center gap-2 text-amber-700 text-[11px] font-extrabold uppercase tracking-widest mb-0.5">
             <span className="w-2 h-2 rounded-full bg-emerald-600" />
             <span>Curated Collection</span>
           </div>
-          <h2 className="text-2xl sm:text-4xl font-display font-extrabold text-slate-950 uppercase tracking-tight">
+          <h2 className="text-lg sm:text-3xl font-display font-extrabold text-slate-950 uppercase tracking-tight truncate">
             PRODUCTS CATALOGUE
           </h2>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-xl">
+          <p className="hidden sm:block text-xs text-slate-600 mt-0.5 max-w-xl truncate">
             Browse across {(categoryTypes || []).slice(0, 3).map(c => c.name).join(', ')}{(categoryTypes || []).length > 3 ? ' & more performance sportswear.' : '.'}
           </p>
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-3 self-start md:self-auto">
+        <div className="flex items-center gap-2 flex-shrink-0">
           <button
             onClick={() => setShowFiltersMobile(!showFiltersMobile)}
-            className="md:hidden flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-xs font-bold text-slate-800 shadow-sm"
+            className="md:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-stone-200 text-[11px] font-bold text-slate-800 shadow-sm"
           >
-            <SlidersHorizontal className="w-4 h-4 text-amber-600" />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-amber-600" />
             <span>Filters</span>
           </button>
 
           {/* Sort Dropdown */}
-          <div className="flex items-center gap-2 bg-white border border-stone-200 rounded-xl px-3 py-2 text-xs shadow-sm">
+          <div className="flex items-center gap-1.5 bg-white border border-stone-200 rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs shadow-sm">
             <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />
             <span className="text-slate-500 hidden sm:inline">Sort:</span>
             <select
@@ -251,9 +251,9 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
       </div>
 
       {/* Clear Product Search Bar with Live Suggestions Dropdown */}
-      <div ref={catalogSearchRef} className="relative mb-5 z-20">
+      <div ref={catalogSearchRef} className="relative mb-2.5 sm:mb-4 z-20">
         <div className="relative flex items-center">
-          <Search className="w-4 h-4 sm:w-5 sm:h-5 absolute left-4 text-amber-600 pointer-events-none" />
+          <Search className="w-4 h-4 sm:w-5 sm:h-5 absolute left-3.5 sm:left-4 text-amber-600 pointer-events-none" />
           <input
             type="text"
             value={catalogSearch}
@@ -269,7 +269,7 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
               }
             }}
             placeholder="Search products by name, category type, tracksuit, size..."
-            className="w-full pl-11 sm:pl-12 pr-20 py-3 sm:py-3.5 bg-white border-2 border-stone-200 hover:border-amber-400 focus:border-amber-500 rounded-2xl text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30 shadow-sm transition-all"
+            className="w-full pl-10 sm:pl-12 pr-16 py-2 sm:py-3 bg-white border-2 border-stone-200 hover:border-amber-400 focus:border-amber-500 rounded-xl sm:rounded-2xl text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30 shadow-sm transition-all"
           />
           {catalogSearch && (
             <div className="absolute right-3 flex items-center gap-1.5">
@@ -446,8 +446,8 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
       </div>
 
       {/* Shop By Category Header + See All Categories Toggle */}
-      <div className="mb-4 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
+      <div className="mb-2.5 sm:mb-4 space-y-2">
+        <div className="hidden sm:flex items-center justify-between gap-2">
           <p className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
             <LayoutGrid className="w-3.5 h-3.5 text-amber-600" />
             <span>Shop by Category ({(allCategories || []).length})</span>
@@ -498,8 +498,17 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
           </div>
         )}
 
-        {/* Horizontal Category Pills Bar (always accessible) */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        {/* Horizontal Category Pills Bar + Mobile Compact "Categories" Grid Button */}
+        <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 scrollbar-none">
+          <button
+            type="button"
+            onClick={() => setShowAllCategoriesPanel(prev => !prev)}
+            className="sm:hidden flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-[11px] font-extrabold text-amber-800 whitespace-nowrap flex-shrink-0 shadow-sm"
+            title="See all categories"
+          >
+            <LayoutGrid className="w-3 h-3" />
+            <span>{showAllCategoriesPanel ? 'Hide' : 'Categories'}</span>
+          </button>
           {(allCategories || []).map(cat => {
             const Icon = CATEGORY_ICONS[cat.icon] || Tag;
             const isActive = selectedCategory === cat.id;
@@ -508,15 +517,15 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex-shrink-0 ${
+                className={`flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all flex-shrink-0 ${
                   isActive
                     ? 'bg-[#0b1324] text-amber-300 border border-[#0b1324] shadow-md'
                     : 'bg-white border border-stone-200 text-slate-700 hover:text-slate-950 hover:border-stone-300 shadow-sm'
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-amber-400' : 'text-amber-600'}`} />
+                <Icon className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${isActive ? 'text-amber-400' : 'text-amber-600'}`} />
                 <span>{cat.name}</span>
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${
+                <span className={`text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded-md ${
                   isActive ? 'bg-amber-400/20 text-amber-200' : 'bg-stone-100 text-slate-500'
                 }`}>
                   {count}
@@ -528,7 +537,7 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
       </div>
 
       {/* Secondary Filter Row (Gender & Price Range — no Branch filter) */}
-      <div className={`${showFiltersMobile ? 'block' : 'hidden'} md:block mb-6 p-3.5 sm:p-4 rounded-2xl bg-white border border-stone-200 shadow-sm`}>
+      <div className={`${showFiltersMobile ? 'block' : 'hidden'} md:block mb-3 sm:mb-5 p-3 sm:p-3.5 rounded-2xl bg-white border border-stone-200 shadow-sm`}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="text-xs text-slate-600 font-semibold hidden sm:block">
             Selected Category:{' '}
@@ -619,7 +628,7 @@ export default function ProductCatalog({ initialCategory = 'all' }) {
       )}
 
       {/* Counter Bar */}
-      <div ref={gridRef} className="flex items-center justify-between mb-6 text-xs text-slate-600 scroll-mt-24">
+      <div ref={gridRef} className="flex items-center justify-between mb-2.5 sm:mb-4 text-[11px] sm:text-xs text-slate-600 scroll-mt-24">
         <div>
           Showing <span className="font-bold text-slate-950">{filteredProducts.length}</span> of{' '}
           <span className="font-bold text-slate-950">{catalogProducts.length}</span> items
