@@ -14,9 +14,7 @@ import {
   ChevronLeft,
   Video,
   Play,
-  ZoomIn,
-  ZoomOut,
-  RotateCcw as ResetIcon
+  Maximize2
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 
@@ -53,6 +51,7 @@ export default function ProductQuickViewModal() {
   const [isDraggingZoom, setIsDraggingZoom] = useState(false);
   const galleryRef = useRef(null);
   const dragStartRef = useRef({ x: 0, y: 0, origX: 0, origY: 0 });
+  const pinchRef = useRef({ active: false, startDist: 0, baseScale: 1, startMidX: 0, startMidY: 0, origX: 0, origY: 0 });
   const lastTapRef = useRef(0);
 
   const galleryImages = useMemo(() => {
@@ -281,16 +280,16 @@ export default function ProductQuickViewModal() {
                 />
               )}
 
-              {/* Open Single-Photo Zoom Viewer Button */}
+              {/* Open Full Single-Photo View (Pinch with fingers to zoom) */}
               {mediaMode === 'photo' && (
                 <button
                   type="button"
                   onClick={() => openSinglePhotoZoom(activeImage)}
                   className="absolute bottom-3 right-3 px-2.5 py-1.5 rounded-xl bg-black/75 hover:bg-amber-500 text-white hover:text-slate-950 border border-white/20 text-[11px] font-bold flex items-center gap-1.5 shadow-lg backdrop-blur-sm transition-colors z-10"
-                  title="Open single photo with Zoom In / Zoom Out"
+                  title="Open single photo and pinch with fingers to zoom"
                 >
-                  <ZoomIn className="w-3.5 h-3.5" />
-                  <span>Zoom Photo</span>
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span>Full Photo</span>
                 </button>
               )}
 
@@ -602,13 +601,13 @@ export default function ProductQuickViewModal() {
 
       </div>
 
-      {/* Single-Photo Fullscreen Zoom Viewer (Zoom In / Zoom Out + Pan) */}
+      {/* Single-Photo Fullscreen Viewer (Two-Finger Pinch Zoom + Finger Pan + Double-Tap) */}
       {isZoomOpen && (
         <div
           className="fixed inset-0 z-[60] bg-slate-950/95 flex flex-col touch-pinch-zoom overscroll-none animate-modal-fade"
           onClick={() => setIsZoomOpen(false)}
         >
-          {/* Top Zoom Header */}
+          {/* Top Viewer Header */}
           <div
             className="flex-shrink-0 px-4 py-3 bg-slate-900/95 border-b border-white/10 flex items-center justify-between gap-2"
             onClick={(e) => e.stopPropagation()}
@@ -625,31 +624,104 @@ export default function ProductQuickViewModal() {
               type="button"
               onClick={() => setIsZoomOpen(false)}
               className="px-3.5 py-1.5 min-h-[36px] rounded-full bg-red-600 hover:bg-red-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg flex-shrink-0"
-              aria-label="Close photo zoom view"
+              aria-label="Close photo view"
             >
               <X className="w-4 h-4" />
               <span>Close Photo</span>
             </button>
           </div>
 
-          {/* Single Photo Interactive Canvas */}
+          {/* Single Photo Interactive Finger-Pinch & Pan Canvas */}
           <div
             className="flex-1 min-h-0 relative overflow-hidden flex items-center justify-center p-3 select-none"
+            style={{ touchAction: 'none' }}
             onClick={(e) => e.stopPropagation()}
             onWheel={(e) => {
-              e.preventDefault();
               applyZoomDelta(e.deltaY < 0 ? 0.35 : -0.35);
             }}
-            onPointerDown={(e) => {
-              if (e.button !== 0 && e.pointerType === 'mouse') return;
-              const now = Date.now();
-              if (now - lastTapRef.current < 260) {
-                lastTapRef.current = 0;
-                handleZoomToggleTap();
+            onTouchStart={(e) => {
+              if (e.touches.length === 2) {
+                const [t1, t2] = [e.touches[0], e.touches[1]];
+                const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+                pinchRef.current = {
+                  active: true,
+                  startDist: Math.max(dist, 1),
+                  baseScale: zoomScale,
+                  startMidX: (t1.clientX + t2.clientX) / 2,
+                  startMidY: (t1.clientY + t2.clientY) / 2,
+                  origX: zoomOffset.x,
+                  origY: zoomOffset.y
+                };
+                setIsDraggingZoom(true);
                 return;
               }
-              lastTapRef.current = now;
-              if (zoomScale <= 1) return;
+              if (e.touches.length === 1) {
+                const now = Date.now();
+                if (now - lastTapRef.current < 260) {
+                  lastTapRef.current = 0;
+                  handleZoomToggleTap();
+                  return;
+                }
+                lastTapRef.current = now;
+                if (zoomScale <= 1) return;
+                setIsDraggingZoom(true);
+                dragStartRef.current = {
+                  x: e.touches[0].clientX,
+                  y: e.touches[0].clientY,
+                  origX: zoomOffset.x,
+                  origY: zoomOffset.y
+                };
+              }
+            }}
+            onTouchMove={(e) => {
+              if (e.touches.length === 2 && pinchRef.current.active) {
+                const [t1, t2] = [e.touches[0], e.touches[1]];
+                const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+                const midX = (t1.clientX + t2.clientX) / 2;
+                const midY = (t1.clientY + t2.clientY) / 2;
+                const rawScale = pinchRef.current.baseScale * (dist / pinchRef.current.startDist);
+                const nextScale = Math.max(1, Math.min(5, Number(rawScale.toFixed(3))));
+                setZoomScale(nextScale <= 1.02 ? 1 : nextScale);
+                if (nextScale <= 1.02) {
+                  setZoomOffset({ x: 0, y: 0 });
+                } else {
+                  setZoomOffset({
+                    x: pinchRef.current.origX + (midX - pinchRef.current.startMidX),
+                    y: pinchRef.current.origY + (midY - pinchRef.current.startMidY)
+                  });
+                }
+                return;
+              }
+              if (e.touches.length === 1 && isDraggingZoom && zoomScale > 1 && !pinchRef.current.active) {
+                const dx = e.touches[0].clientX - dragStartRef.current.x;
+                const dy = e.touches[0].clientY - dragStartRef.current.y;
+                setZoomOffset({
+                  x: dragStartRef.current.origX + dx,
+                  y: dragStartRef.current.origY + dy
+                });
+              }
+            }}
+            onTouchEnd={(e) => {
+              if (e.touches.length < 2) {
+                pinchRef.current.active = false;
+              }
+              if (e.touches.length === 0) {
+                setIsDraggingZoom(false);
+              } else if (e.touches.length === 1 && zoomScale > 1) {
+                dragStartRef.current = {
+                  x: e.touches[0].clientX,
+                  y: e.touches[0].clientY,
+                  origX: zoomOffset.x,
+                  origY: zoomOffset.y
+                };
+              }
+            }}
+            onTouchCancel={() => {
+              pinchRef.current.active = false;
+              setIsDraggingZoom(false);
+            }}
+            onMouseDown={(e) => {
+              if (e.button !== 0 || zoomScale <= 1) return;
               setIsDraggingZoom(true);
               dragStartRef.current = {
                 x: e.clientX,
@@ -658,7 +730,7 @@ export default function ProductQuickViewModal() {
                 origY: zoomOffset.y
               };
             }}
-            onPointerMove={(e) => {
+            onMouseMove={(e) => {
               if (!isDraggingZoom || zoomScale <= 1) return;
               const dx = e.clientX - dragStartRef.current.x;
               const dy = e.clientY - dragStartRef.current.y;
@@ -667,17 +739,18 @@ export default function ProductQuickViewModal() {
                 y: dragStartRef.current.origY + dy
               });
             }}
-            onPointerUp={() => setIsDraggingZoom(false)}
-            onPointerCancel={() => setIsDraggingZoom(false)}
+            onMouseUp={() => setIsDraggingZoom(false)}
+            onMouseLeave={() => setIsDraggingZoom(false)}
+            onDoubleClick={() => handleZoomToggleTap()}
           >
             <img
               src={activeImage}
-              alt={`${quickViewProduct.name} zoomed photo`}
+              alt={`${quickViewProduct.name} photo`}
               draggable={false}
               style={{
                 transform: `translate(${zoomOffset.x}px, ${zoomOffset.y}px) scale(${zoomScale})`,
                 transition: isDraggingZoom ? 'none' : 'transform 160ms ease-out',
-                touchAction: zoomScale > 1 ? 'none' : 'pinch-zoom'
+                touchAction: 'none'
               }}
               className={`max-w-full max-h-full object-contain rounded-xl shadow-2xl ${
                 zoomScale > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
@@ -716,53 +789,34 @@ export default function ProductQuickViewModal() {
             )}
           </div>
 
-          {/* Bottom Zoom In / Zoom Out Controls Bar */}
+          {/* Clean Thumbnail Strip & Pinch Hint (No Zoom Buttons) */}
           <div
-            className="flex-shrink-0 px-4 py-3 bg-slate-900/95 border-t border-white/10 safe-bottom flex flex-col items-center gap-2.5"
+            className="flex-shrink-0 px-4 py-3 bg-slate-900/95 border-t border-white/10 safe-bottom flex flex-col items-center gap-2"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={() => applyZoomDelta(-0.5)}
-                disabled={zoomScale <= 1}
-                className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-white border border-white/15 text-xs font-bold flex items-center gap-1.5"
-              >
-                <ZoomOut className="w-4 h-4 text-amber-400" />
-                <span>Zoom Out</span>
-              </button>
+            {galleryImages.length > 1 && (
+              <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-0.5">
+                {galleryImages.map((img, idx) => (
+                  <button
+                    key={`${img}-zoom-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      setZoomScale(1);
+                      setZoomOffset({ x: 0, y: 0 });
+                      scrollToPhoto(idx);
+                    }}
+                    className={`w-11 h-11 rounded-lg overflow-hidden border-2 flex-shrink-0 transition-all ${
+                      activePhotoIndex === idx ? 'border-amber-400 scale-105' : 'border-white/20 opacity-60 hover:opacity-100'
+                    }`}
+                  >
+                    <img src={img} alt="" className="w-full h-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            )}
 
-              <span className="px-3 py-2 rounded-xl bg-slate-950 border border-amber-500/40 text-amber-300 text-xs font-extrabold min-w-[68px] text-center">
-                {Math.round(zoomScale * 100)}%
-              </span>
-
-              <button
-                type="button"
-                onClick={() => applyZoomDelta(0.5)}
-                disabled={zoomScale >= 4}
-                className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow"
-              >
-                <ZoomIn className="w-4 h-4" />
-                <span>Zoom In</span>
-              </button>
-
-              {zoomScale > 1 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setZoomScale(1);
-                    setZoomOffset({ x: 0, y: 0 });
-                  }}
-                  className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/15 text-xs font-bold flex items-center gap-1"
-                >
-                  <ResetIcon className="w-3.5 h-3.5" />
-                  <span>Reset 1x</span>
-                </button>
-              )}
-            </div>
-
-            <p className="text-[11px] text-slate-400 text-center">
-              Double-tap photo or use Zoom In / Zoom Out • Drag to move when zoomed
+            <p className="text-[11px] text-slate-300 text-center">
+              Pinch with two fingers or double-tap to zoom in/out • Drag with finger to move
             </p>
           </div>
         </div>
