@@ -8,7 +8,7 @@ import {
 import { useCart, OFFICIAL_PHONE } from '../context/CartContext';
 
 export default function Footer({ onNavigate }) {
-  const { setIsOrderTrackingOpen, openAuthModal, user, allCategories } = useCart();
+  const { setIsOrderTrackingOpen, openAuthModal, user, isAdmin, setIsAdminModalOpen, allCategories } = useCart();
 
   return (
     <footer className="bg-[#0b1324] bg-gradient-to-r from-[#FF9933]/12 via-[#0b1324] to-[#138808]/12 text-slate-400 text-xs">
